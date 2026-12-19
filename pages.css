@@ -78,3 +78,17 @@ dialog{max-height:92dvh}
  header:has(#activate:not([hidden])) strong{display:none}
 }
 @media(max-width:365px){#full{display:none}nav a{font-size:11px}}
+#settingsBox,#importBox{padding:22px;width:min(94vw,540px)}
+#settingsBox h2,#importBox h2{margin:0}
+#settingsBox .link,#importBox .link{width:auto}
+#settingsBox p,#importBox p{font-size:13px;color:var(--muted);line-height:1.55}
+.prefHead,#prefs>div{display:grid;grid-template-columns:minmax(0,1fr) 68px 60px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.prefHead{color:var(--muted);font-size:13px}
+.prefHead span:not(:first-child){text-align:center}
+#prefs input{width:21px;height:21px;margin:auto;accent-color:var(--blue)}
+#names{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;width:100%;resize:vertical}
+#syncStatus:not(:empty){text-align:center;padding:8px;background:#ff980025}
+#toast:not(:empty){position:fixed;bottom:20px;z-index:10;left:50%;transform:translateX(-50%);border-radius:14px;padding:15px 20px;background:var(--ink);color:var(--bg);width:max-content;max-width:90vw}
+#panel .top{flex-wrap:wrap}
+@media(max-width:390px){#full{display:none}#settingsBox,#importBox{padding:15px}}
+@media(max-width:330px){header strong{font-size:13px}header strong svg{display:none}}

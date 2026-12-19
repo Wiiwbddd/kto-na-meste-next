@@ -1,11 +1,13 @@
+import {activity} from './activity.js?v=morning1'
+import {stale} from './day.js'
 import {accounts} from './accounts.js?v=8'
 import {pages} from './pages.js?v=9'
-import {mark} from './mark.js'
-import {label} from './time.js'
+import {mark} from './mark.js?v=morning1'
+import {label} from './time.js?v=morning1'
 function refresh(){
   for(const time of document.querySelectorAll('article time')){
     const at=time.dataset.at
-    time.textContent=label(at?Number(at):null,time.dataset.present==='true')
+    time.textContent=label(at?Number(at):null,time.dataset.present==='true',Date.now(),false,time.dataset.reset==='true')
   }
 }
 setInterval(refresh,1000)
@@ -40,6 +42,7 @@ async function connect(){
     try{ await A.signInWithEmailAndPassword(auth,email.value.trim(),password.value); form.reset() }
     catch(err){report(err)}
   }
+  const daily=activity({F,db,auth})
   const ui=pages({A,F,auth,db,locked:()=>locked})
   const add=$('#add'), dialog=$('#card'), view=$('#view')
   const permissions=accounts({A,F,auth,db,msg})
@@ -76,7 +79,7 @@ async function connect(){
     $('#note').hidden=!p
     $('#personName').readOnly=!writable||role!=='admin'
     $('#note').readOnly=$('#save').hidden=!writable
-    $('#stamp').textContent=p?label(p.changedAt?.toMillis(),p.present,Date.now(),true):''
+    $('#stamp').textContent=p?label(p.changedAt?.toMillis(),p.present,Date.now(),true,p.resetAt?.isEqual(p.changedAt)):''
     $('#problem').textContent=''
     $('#person').onsubmit=async e=>{
       e.preventDefault()
@@ -115,16 +118,16 @@ async function connect(){
       const cancelled=new Set(events.docs.map(d=>d.data().cancelled))
       for(const row of events.docs){
         const e=row.data(), item=document.createElement('div'), info=document.createElement('small')
-        const action=e.cancelled?'Отмена '+(e.to?'ухода':'прихода'):e.to?'Приход':'Уход'
+        const action=e.reset?'Сброс':e.cancelled?'Отмена '+(e.to?'ухода':'прихода'):e.to?'Приход':'Уход'
         item.textContent=e.name+' · '+action+(cancelled.has(row.id)?' (отменено)':'')
-        info.textContent=(e.at?clock.format(e.at.toDate()):'Сохранение…')+' · '+(e.author===auth.currentUser?.uid?'Вы':e.author)
+        info.textContent=(e.at?clock.format(e.at.toDate()):'Сохранение…')+' · '+(e.reset?'Система':e.author===auth.currentUser?.uid?'Вы':e.author)
         item.append(info); entries.append(item)
       }
     },()=>{entries.textContent='Журнал недоступен'})
   })
   let stop=()=>{}
   A.onAuthStateChanged(auth,async user=>{
-    ui.reset(user); permissions()
+    daily.clear(); ui.reset(user); permissions()
     stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg(''); add.hidden=true
     form.hidden=!!user
     grid.hidden=$('section').hidden=true
@@ -150,12 +153,12 @@ async function connect(){
       canNote=role==='editor'&&m.notes===true
       view.hidden=role==='viewer'
       logs.hidden=!canLog; add.hidden=locked||role!=='admin'
-      ui.start(m)
-      stopPeople=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),snap=>{
+      ui.start(m);daily.start(m)
+      stopPeople=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),{includeMetadataChanges:true},snap=>{
         grid.hidden=$('section').hidden=false
         grid.replaceChildren()
         let count=0
-        ui.rows(snap.docs)
+        ui.rows(snap.docs);daily.update(snap.docs)
         const active=snap.docs.filter(r=>!r.data().archived)
         for(const row of active){
           const p=row.data(), card=document.createElement('article')
@@ -165,8 +168,10 @@ async function connect(){
           const time=card.querySelector('time'), at=p.changedAt?.toMillis()
           time.dataset.at=at??''
           time.dataset.present=p.present
-          time.textContent=label(at,p.present)
-          time.title=label(at,p.present,Date.now(),true)
+          const isReset=!!p.resetAt&&p.resetAt.isEqual(p.changedAt)
+          time.dataset.reset=!!isReset
+          time.textContent=label(at,p.present,Date.now(),false,isReset)
+          time.title=label(at,p.present,Date.now(),true,isReset)
           card.querySelector('.details').onclick=()=>details(row)
           card.querySelector('small').textContent=p.note||''
           const toggle=card.querySelector('[role=switch]')
@@ -174,6 +179,7 @@ async function connect(){
           toggle.setAttribute('aria-label',p.name+' на месте')
           toggle.setAttribute('aria-checked',String(!!p.present))
           toggle.onclick=async()=>{
+            if(stale(p)||!navigator.onLine){msg('Дождитесь подключения и утреннего сброса.');return}
             toggle.disabled=true
             const ref=F.doc(F.collection(db,'events'))
             try{
@@ -198,7 +204,7 @@ async function connect(){
       },denied)
     },denied)
     let stopPeople=()=>{}
-    function denied(){ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    function denied(){daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople()}
   })
 }
