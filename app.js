@@ -1,8 +1,8 @@
 import {layout} from './layout.js?v=grid1'
-import {activity} from './activity.js?v=cards2'
+import {activity} from './activity.js?v=access1'
 import {stale} from './day.js'
-import {accounts} from './accounts.js?v=8'
-import {pages} from './pages.js?v=grid2'
+import {accounts} from './accounts.js?v=access1'
+import {pages} from './pages.js?v=access1'
 import {mark} from './mark.js?v=morning1'
 import {label} from './time.js?v=morning1'
 function refresh(){
@@ -114,18 +114,21 @@ async function connect(){
   }
   dialog.onclose=()=>{$('#summaryFields').replaceChildren();$('#heading').textContent='';$('#toDirectory').onclick=null}
   const logs=$('#logs'), history=$('#history'), entries=$('#entries')
-  let stopLog=()=>{}
+  const more=$('#moreLogs')
+  let stopLog=()=>{},logLimit=25
+  more.onclick=()=>{logLimit+=25;closeLog();history.dispatchEvent(new Event('enter'))}
   function closeLog(){
-    stopLog(); entries.replaceChildren()
+    stopLog();more.hidden=true; entries.replaceChildren()
   }
-  history.addEventListener('leave',closeLog)
+  history.addEventListener('leave',()=>{logLimit=25;closeLog()})
   history.addEventListener('enter',()=>{
     if(!canLog)return
     entries.textContent='Загрузка…'
 
-    const q=F.query(F.collection(db,'events'),F.orderBy('at','desc'),F.limit(100))
+    const q=F.query(F.collection(db,'events'),F.orderBy('at','desc'),F.limit(logLimit))
     stopLog=F.onSnapshot(q,events=>{
       entries.replaceChildren()
+      more.hidden=events.size<logLimit||logLimit>=100
       if(events.empty)entries.textContent='Отметок пока нет'
       const cancelled=new Set(events.docs.map(d=>d.data().cancelled))
       for(const row of events.docs){
@@ -148,8 +151,12 @@ async function connect(){
     let token
     try{token=await user.getIdTokenResult()}catch{msg('Не удалось проверить сеанс. Войдите заново.');return}
     if(auth.currentUser!==user)return
+    let lastProfile
     const unsub=F.onSnapshot(F.doc(db,'members',user.uid),{includeMetadataChanges:true},profile=>{
       if(profile.metadata.hasPendingWrites||auth.currentUser!==user)return
+      const fingerprint=JSON.stringify(profile.data()??null)
+      if(lastProfile===fingerprint)return
+      lastProfile=fingerprint
       stopAuthors();authors.clear();stopPeople(); closeLog(); grid.replaceChildren()
       dialog.close()
       const m=profile.data()
@@ -240,7 +247,11 @@ async function connect(){
         $('#here').textContent='На месте '+count+' из '+active.length
         $('#away').textContent='Ушли '+(active.length-count)
         msg(''); $('#empty').hidden=!!active.length
-      },denied)
+      },err=>{
+        if(err.code==='permission-denied'){denied();return}
+        grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=true)
+        msg(err.code==='resource-exhausted'?'Квота Firebase исчерпана. Отметки остановлены, данные могут устареть.':'Нет синхронизации. Обновите страницу для повторного подключения.')
+      })
     },denied)
     let stopPeople=()=>{},stopAuthors=()=>{}
     function denied(){editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}

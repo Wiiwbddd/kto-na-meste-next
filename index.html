@@ -62,7 +62,7 @@ dialog select{font:inherit;background:var(--bg);color:var(--ink);border:1px soli
 #login{gap:12px}
 nav{gap:5px}header{gap:1.8vw}
 @media(max-width:1150px){header{flex-wrap:wrap;height:auto;padding-block:10px}nav{width:100%;order:3}main{height:auto;grid-auto-rows:66px}}
-</style><link rel="stylesheet" href="pages.css?v=grid2">
+</style><link rel="stylesheet" href="pages.css?v=access1">
 <body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Кто на месте</strong>
 <nav aria-label="Разделы" hidden><a href="#dept">Отдел</a><a href="#info">Информация</a><a id="logs" hidden href="#logs">Логи</a><a id="admin" hidden href="#admin">Админ</a></nav>
 <aside><div class="group" role="group" aria-label="Оформление">
@@ -77,7 +77,7 @@ nav{gap:5px}header{gap:1.8vw}
 <button>Войти</button><button type="button" class="link" id="register">Регистрация по приглашению</button><button type="button" class="link" id="reset">Забыли пароль?</button></form>
 <p id="msg" role="status">Подключение…</p>
 <div hidden class="page" id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2></div>
-<p>Последние 100 действий · Время по Москве</p><div id="entries"></div></div>
+<p>Время по Москве</p><div id="entries"></div><button class="link" id="moreLogs" hidden>Показать ещё</button></div>
 <dialog id="card" aria-labelledby="heading">
 <h2 id="heading"></h2><dl id="summaryFields"></dl>
 <div class="actions"><button type="button" class="link" id="toDirectory">В «Информацию»</button>
@@ -93,23 +93,27 @@ nav{gap:5px}header{gap:1.8vw}
 <button id="joinSubmit">Вступить</button><button class="link" type="button" id="joinCancel">Отмена</button>
 </form></dialog>
 <div hidden class="page" id="panel" aria-labelledby="adminTitle">
-<div class="top"><h2 id="adminTitle">Администрирование</h2><button class="link" id="importOpen" hidden>Импорт имён</button></div>
+<div class="top"><h2 id="adminTitle">Администрирование</h2><button class="link" id="importOpen" hidden>Импорт сотрудников</button></div>
 <div role="alert" id="adminError"></div>
-<div class="columns"><div class="sheet"><h3>Пользователи</h3><div id="users"></div>
-</div><div class="sheet"><h3>Приглашения</h3><p>Один код для одного человека. Действует 24 часа.</p>
-<div class="actions"><select id="inviteRole" aria-label="Роль приглашённого"><option value="viewer">Наблюдатель</option><option value="editor">Оператор</option><option value="admin">Администратор</option></select><button id="issue">Создать код</button></div>
+<div class="adminNav"><button id="userTab" aria-pressed="true">Пользователи</button><button id="inviteTab" aria-pressed="false">Приглашения</button></div>
+<div class="adminBody"><div class="sheet" id="userSheet">
+<div class="top"><h3 id="userCount">Пользователи</h3><input type="search" id="memberSearch" placeholder="Поиск по имени" aria-label="Поиск пользователей"></div>
+<div class="userHead"><span>Имя</span><span>Роль</span><span>Отметки</span><span>Доступ</span></div><div id="users"></div>
+</div><div class="sheet" id="inviteSheet" hidden><div class="top"><div><h3>Приглашения</h3><p>Код для одного человека на 24 часа. После входа у него будет только просмотр. Права выдаются в разделе «Пользователи».</p></div><button id="issue" class="primary">Создать код</button></div>
 <div hidden id="secret"><span id="code"></span><p id="receipt"></p><div class="actions"><button class="link" id="copyCode">Скопировать</button><button class="link" id="hideCode">Скрыть</button></div></div>
 <div id="issued"></div></div></div></div>
 <dialog id="profile" aria-labelledby="editTitle"><form id="editUser">
-<h2 id="editTitle">Пользователь</h2>
-<input name="display" aria-label="Отображаемое имя" required maxlength="80">
-<select name="level" aria-label="Роль"><option value="viewer">Наблюдатель</option><option value="editor">Оператор</option><option value="admin">Администратор</option></select>
+<div class="top"><h2 id="editTitle">Права пользователя</h2><button type="button" class="link" id="editCancel">Закрыть</button></div>
+<label class="nameField">Имя<input name="display" aria-label="Отображаемое имя" required maxlength="80"></label>
+<div class="accessGroup">
+<label><input name="adminAccess" type="checkbox">Администратор</label>
+<label><input name="markAccess" type="checkbox">Разрешить отмечать приход и уход</label>
 <label><input name="logs" type="checkbox">Просмотр логов</label>
 <label><input name="directory" type="checkbox">Редактирование справочника</label>
 <label><input name="notes" type="checkbox">Изменение примечаний</label>
 <label><input name="grant" type="checkbox">Назначение администраторов</label>
 <div role="alert" id="editError"></div>
-<button>Сохранить</button><button type="button" class="link" id="end">Завершить сеансы</button><button type="button" class="link" id="block">Заблокировать</button><button type="button" class="link" id="editCancel">Закрыть</button>
+</div><button id="saveAccess">Сохранить права</button><div class="sessionActions"><button type="button" class="link" id="end">Завершить сеансы</button><button type="button" class="link" id="block">Заблокировать</button></div>
 </form></dialog>
 <div id="infoPage" class="page" hidden>
 <div class="top"><h2>Информация</h2><button class="primary" id="newRecord">+ Добавить</button></div>
@@ -130,8 +134,10 @@ nav{gap:5px}header{gap:1.8vw}
 </form></dialog>
 <dialog id="settingsBox" aria-labelledby="prefTitle">
 <div class="top"><h2 id="prefTitle">Настройки</h2><button class="link" id="settingsClose">Закрыть</button></div>
-<h3>Уведомления</h3><button class="primary" id="device">Включить на устройстве</button><p id="alertState" role="status"></p>
-<p>Оставьте вкладку открытой. Если браузер приостановит её, уведомления могут не прийти.</p>
+<div class="delivery"><div><h3>На этом устройстве</h3><p id="alertState" role="status"></p></div><button class="primary" id="device">Включить на устройстве</button></div>
+<p>В браузере оставьте вкладку открытой. На Android для работы без вкладки запустите «Отдел · Уведомления» и отключите дубли в браузере.</p>
+<div class="prefActions"><h3>Сотрудники <span id="prefCount"></span></h3><button id="allOn">Включить всех</button><button id="allOff">Снять все</button></div>
+<input type="search" id="prefSearch" placeholder="Поиск по имени" aria-label="Поиск сотрудников для уведомлений">
 <div class="prefHead"><span>Сотрудник</span><span>Приход</span><span>Уход</span></div><div id="prefs"></div>
 <p>В 06:00 МСК присутствующие получают статус «Ушёл». При закрытых вкладках сброс сохраняется при следующем подключении. Уведомления о сбросе не отправляются.</p></dialog>
 <dialog id="importBox" aria-labelledby="importTitle"><div class="top"><h2 id="importTitle">Импорт имён</h2><button class="link" id="importClose">Закрыть</button></div>
@@ -153,5 +159,5 @@ nav{gap:5px}header{gap:1.8vw}
 </div>
 <div class="layoutHint">Перетащите карточку на другую для обмена или в пустую ячейку. Можно выбрать карточку и указать ряд и столбец. Размеры заданы в ячейках.</div>
 <div id="layoutMessage" role="status"></div><div class="boardScroll"><div id="board"></div></div></dialog>
-<script type="module" src="app.js?v=grid2"></script>
+<script type="module" src="app.js?v=access1"></script>
 </body></html>

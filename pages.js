@@ -58,13 +58,16 @@ export function pages({A,F,auth,db,locked}){
     screens[to].hidden=false
     screens[to].dispatchEvent(new Event('enter'))
     if(to==='info'){
-      loading=true;failed=false
-      unsub=F.onSnapshot(F.collection(db,'contacts'),s=>{others=s.docs;loading=false;render()},()=>{failed=true;loading=false;others=[];render()})
-      render()
+      listenGroup()
     }
     window.scrollTo(0,0)
   }
   window.addEventListener('hashchange',navigate)
+  function listenGroup(){
+    unsub();unsub=()=>{};loading=group!=='people';others=[];failed=false
+    if(loading)unsub=F.onSnapshot(F.query(F.collection(db,'contacts'),F.where('group','==',group)),s=>{others=s.docs;loading=false;render()},()=>{failed=true;loading=false;others=[];render()})
+    render()
+  }
   function render(){
     if(route!=='info')return
     $('#newRecord').hidden=archived||!canEdit()||(group==='people'&&member.role!=='admin')
@@ -100,7 +103,7 @@ export function pages({A,F,auth,db,locked}){
     if(!rows.length)list.append(node('p',group!=='people'&&loading?'Загрузка…':group!=='people'&&failed?'Не удалось загрузить справочник':search.value?'Ничего не найдено':archived?'Архив пуст':'В справочнике пока нет записей'))
   }
   search.oninput=render
-  for(const b of document.querySelectorAll('#groups [data-group]'))b.onclick=()=>{group=b.dataset.group;search.value='';archived=false;render()}
+  for(const b of document.querySelectorAll('#groups [data-group]'))b.onclick=()=>{if(group===b.dataset.group)return;group=b.dataset.group;search.value='';archived=false;listenGroup()}
   $('#archive').onclick=()=>{archived=!archived;render()}
   $('#newRecord').onclick=()=>open()
   $('#recordCancel').onclick=()=>modal.close()

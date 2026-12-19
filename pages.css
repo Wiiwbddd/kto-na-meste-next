@@ -193,3 +193,69 @@ body:has(#layoutDialog[open]){overflow:hidden}
 
 #card{padding:22px;overflow-wrap:anywhere}
 #card h2{margin:0 0 16px}#summaryFields dt{color:var(--muted);font-size:13px;margin:12px 0 3px}#summaryFields dd{margin:0;font-size:16px;white-space:pre-wrap}#card .actions{margin-top:22px;display:flex;justify-content:space-between}#toDirectory{width:auto}
+#panel.page{width:100%;padding:24px clamp(14px,2.5vw,45px)}
+.adminNav,.prefActions,.delivery,.sessionActions{display:flex;align-items:center;gap:8px}
+.adminNav{margin:18px 0;background:var(--control);width:fit-content;padding:4px;border-radius:13px}
+#panel .adminNav button{padding:0 18px;font-weight:550;color:var(--muted)}
+#panel .adminNav [aria-pressed=true]{color:var(--ink)}
+#panel .sheet{padding:20px 24px}
+#panel .sheet .top{padding-bottom:18px;gap:12px}
+#panel .sheet .top h3,.delivery h3,.prefActions h3{margin:0;font-size:17px}
+#memberSearch{width:min(100%,320px);height:38px}
+#users .accountRow,.userHead{display:grid;grid-template-columns: minmax(160px,2fr) minmax(128px,1fr) 1fr 1fr 100px;gap:12px;align-items:center;padding:11px 14px}
+.userHead{background:var(--bg);border-radius:10px;font-size:13px;color:var(--muted)}
+#users .accountRow span{font-weight:400}
+#users .active,#users .blocked{width:fit-content;padding:5px 10px;border-radius:20px;font-size:13px}
+#users .active{background:#27b7651f;color:#147540}.dark #users .active{color:#65df91}
+#users .blocked{background:#ff45451c;color:var(--ink)}
+#panel .accountRow button,#importOpen,.prefActions button{background:var(--control);border-radius:10px;padding:8px 14px;height:auto;width:auto;font-weight:550;color:var(--blue)}
+#inviteSheet p{margin:6px 0 0}
+#inviteSheet .top>div{max-width:70ch}
+#inviteSheet #secret{max-width:580px}
+#profile{width:min(480px,96vw)}
+#editUser{display:flex;flex-direction:column;gap:15px;max-height:90dvh;overflow:auto;padding:22px}
+#editUser .top{gap:8px}
+#editUser .top h2{font-size:20px}
+#editUser .link{width:auto;padding:4px 8px;flex-shrink:0}
+#editUser .nameField{flex-direction:column;align-items:stretch;color:var(--muted);gap:6px}
+#editUser .nameField input{color:var(--ink)}
+.accessGroup{padding:0 14px;background:var(--bg);border-radius:14px}
+.accessGroup label{min-height:48px;flex-direction:row-reverse;justify-content:space-between}
+.accessGroup label+label{border-top:1px solid var(--line)}
+#editUser input[type=checkbox],#prefs input{appearance:none;display:block;position:relative;cursor:pointer;width:40px;height:24px;background:var(--control);border:1px solid var(--line);border-radius:18px;padding:0;flex-shrink:0}
+#editUser input[type=checkbox]:checked,#prefs input:checked{background:#0674ed}
+#editUser input[type=checkbox]:before,#prefs input:before{content:'';position:absolute;top:2px;left:2px;background:white;box-shadow:0 1px 4px #0003;width:18px;height:18px;border-radius:50%}
+#editUser input[type=checkbox]:checked:before,#prefs input:checked:before{left:18px}
+#editUser #saveAccess{flex:none}
+.sessionActions{justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
+#editUser #block{color:var(--red)}
+#settingsBox[open]{display:flex;flex-direction:column;width:min(94vw,720px);max-height:90dvh;padding:20px 24px;gap:12px;overflow:auto}
+#settingsBox .top h2{font-size:21px}
+#settingsBox p{margin:0;line-height:1.35}
+.delivery{background:var(--bg);padding:14px;justify-content:space-between;border-radius:14px;flex-wrap:wrap}
+.delivery h3{margin-bottom:5px;font-size:15px}
+.prefActions{flex-wrap:wrap}
+.prefActions h3{margin-right:auto}
+#prefCount{color:var(--muted);font-size:13px;font-weight:400}
+#prefSearch{height:36px;flex-shrink:0}
+#prefs{overflow:auto;min-height:112px;scrollbar-gutter:stable}
+#settingsBox .prefHead{padding:0 16px 6px 0;margin-bottom:-12px}
+#prefs>div{min-height:46px}
+#prefs>div:hover{background:var(--control)}
+#moreLogs{width:auto;margin:12px auto}
+@media(max-width:760px){
+ #panel .sheet{padding:14px}
+ .userHead{display:none}
+ #users .accountRow{grid-template-columns:1fr auto;gap:6px;padding:13px 0}
+ #users .accountRow button{grid-column:2;grid-row:1}
+ #users .accountRow span:nth-child(3):before{content:'Отметки · '}
+ #users .accountRow span:nth-child(3){grid-column:1;grid-row:3}
+ #users .accountRow span{color:var(--muted);font-size:13px}
+ #panel .adminNav button{padding:0 10px}
+ #settingsBox[open]{max-height:96dvh;padding:14px;gap:8px}
+ #settingsBox .prefHead{margin-bottom:-8px}
+ .prefActions h3{width:100%}
+ .delivery{padding:10px}
+ #editUser{padding:16px}
+ .sessionActions{flex-wrap:wrap}
+}

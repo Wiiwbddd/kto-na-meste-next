@@ -65,7 +65,7 @@ export function accounts({A,F,auth,db}){
         }
       }
       const batch=F.writeBatch(db)
-      batch.set(F.doc(db,'members',user.uid),{name,role:inv.role,invite:id,joined:F.serverTimestamp()})
+      batch.set(F.doc(db,'members',user.uid),{name,role:'viewer',invite:id,joined:F.serverTimestamp()})
       batch.update(ref,{state:'used',usedBy:user.uid,usedAt:F.serverTimestamp(),proof})
       await batch.commit()
       join.close()
@@ -76,10 +76,12 @@ export function accounts({A,F,auth,db}){
   }
   function showUsers(){
     const list=$('#users');list.replaceChildren()
-    for(const m of members){
+    const q=$('#memberSearch').value.trim().toLowerCase()
+    $('#userCount').textContent='Пользователи · '+members.length
+    for(const m of members.filter(m=>(m.name||'Владелец').toLowerCase().includes(q))){
       const row=el('div','','accountRow'), info=el('div',m.name||(m.owner?'Владелец':'Без имени'))
-      info.append(el('small',(m.owner?'Владелец':names[m.role])+(m.blocked?' · Заблокирован':'')+(m.id===auth.currentUser.uid?' · Вы':'')))
-      row.append(info)
+      if(m.id===auth.currentUser.uid)info.append(el('small','Вы'))
+      row.append(info,el('span',m.owner?'Владелец':names[m.role]),el('span',m.role==='viewer'||m.blocked?'Нет':'Да'),el('span',m.blocked?'Заблокирован':'Активен',m.blocked?'blocked':'active'))
       if(!m.owner && m.id!==auth.currentUser.uid && (m.role!=='admin'||self.owner)){
         row.append(action('Изменить',()=>edit(m)))
       }
@@ -87,19 +89,21 @@ export function accounts({A,F,auth,db}){
     }
   }
   function edit(m){
-    const f=$('#editUser'), role=f.elements.level
-    f.elements.display.value=m.name
-    role.querySelector('[value=admin]').disabled=!canGrant()
-    role.value=m.role
-    for(const k of ['notes','directory','logs','grant'])f.elements[k].checked=!!m[k]
-    role.onchange=()=>{
-      for(const k of ['notes','directory','logs','grant']){
-        const field=f.elements[k]
-        field.disabled=k==='grant'?(!self.owner||role.value!=='admin'):k==='notes'?role.value!=='editor':role.value==='admin'
+    const f=$('#editUser'), fields=f.elements, admin=fields.adminAccess, mark=fields.markAccess
+    fields.display.value=m.name
+    admin.checked=m.role==='admin'
+    admin.parentElement.hidden=!canGrant()
+    admin.disabled=!canGrant()
+    mark.checked=m.role==='editor'
+    for(const k of ['notes','directory','logs','grant'])fields[k].checked=!!m[k]
+    admin.onchange=mark.onchange=()=>{
+      for(const k of ['markAccess','notes','directory','logs','grant']){
+        const field=fields[k]
+        field.disabled=k==='grant'?(!self.owner||!admin.checked):admin.checked||(k==='notes'&&!mark.checked)
         field.parentElement.hidden=field.disabled
       }
     }
-    role.onchange()
+    admin.onchange()
     const result=$('#editError')
     result.textContent=''
     const update=async data=>{
@@ -116,7 +120,7 @@ export function accounts({A,F,auth,db}){
       e.preventDefault()
       const name=f.elements.display.value.trim()
       if(!name){result.textContent='Укажите имя';return}
-      const data={name,role:role.value}
+      const data={name,role:admin.checked?'admin':mark.checked?'editor':'viewer'}
       for(const k of ['notes','directory','logs','grant'])data[k]=!f.elements[k].disabled&&f.elements[k].checked
       if(m.blocked)data.cutoff=F.serverTimestamp()
       update(data)
@@ -133,7 +137,7 @@ export function accounts({A,F,auth,db}){
       if(!i.created)continue
       const end=i.created.toMillis()+day
       const active=i.state==='open'&&end>Date.now()
-      const row=el('div','','accountRow'),info=el('div',names[i.role]+' · '+i.id.slice(0,6))
+      const row=el('div','','accountRow'),info=el('div',(active?names.viewer:names[i.role])+' · '+i.id.slice(0,6))
       const user=members.find(m=>m.id===i.usedBy)
       info.append(el('small',active?'До '+format(end)+' МСК':i.state==='used'?'Использовано · '+(user?.name||format(i.usedAt?.toMillis())):i.state==='revoked'?'Отозвано':'Срок истёк'))
       row.append(info)
@@ -152,7 +156,7 @@ export function accounts({A,F,auth,db}){
     try{
       const code=hex(crypto.getRandomValues(new Uint8Array(16)))
       const id=await hash(await hash(code))
-      const role=$('#inviteRole').value
+      const role='viewer'
       await F.setDoc(F.doc(db,'invites',id),{by:auth.currentUser.uid,role,created:F.serverTimestamp(),state:'open'})
       if(panel.hidden)return
       $('#secret').hidden=false
@@ -170,14 +174,20 @@ export function accounts({A,F,auth,db}){
   $('#hideCode').onclick=()=>{$('#code').textContent='';$('#secret').hidden=true}
   panel.addEventListener('enter',()=>{
     clear()
-    $('#inviteRole').value='viewer'
-    $('#inviteRole [value=admin]').disabled=!canGrant()
-
+    $('#memberSearch').value=''
     const listen=(q,fn)=>F.onSnapshot(q,s=>fn(s.docs.map(d=>({...d.data(),id:d.id,ref:d.ref}))),()=>{$('#adminError').textContent='Не удалось загрузить список. Проверьте доступ.'})
     const a=listen(F.collection(db,'members'),rows=>{members=rows;showUsers();showInvites()})
-    const b=listen(F.query(F.collection(db,'invites'),F.orderBy('created','desc')),rows=>{invites=rows;showInvites()})
+    let b
+    function tab(inviting){
+      $('#userSheet').hidden=inviting;$('#inviteSheet').hidden=!inviting
+      $('#userTab').setAttribute('aria-pressed',String(!inviting));$('#inviteTab').setAttribute('aria-pressed',String(inviting))
+      if(inviting&&!b)b=listen(F.query(F.collection(db,'invites'),F.orderBy('created','desc'),F.limit(50)),rows=>{invites=rows;showInvites()})
+    }
+    $('#memberSearch').oninput=showUsers
+    $('#userTab').onclick=()=>tab(false);$('#inviteTab').onclick=()=>tab(true)
+    tab(false)
     const t=setInterval(showInvites,30000)
-    stop=()=>{a();b();clearInterval(t)}
+    stop=()=>{a();b?.();clearInterval(t)}
   })
   return (m={},missing=false)=>{
     clear(); self=m

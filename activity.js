@@ -53,11 +53,30 @@ export function activity({db,F,auth}){
   }
   $('#settings').onclick=()=>{status();render();modal.showModal()}
   $('#settingsClose').onclick=()=>modal.close()
+  const search=$('#prefSearch')
+  search.oninput=render
+  modal.addEventListener('close',()=>{search.value='';list.replaceChildren()})
+  async function bulk(value){
+    const id=uid,active=rows.filter(r=>!r.data().archived)
+    if(!loaded||!id||!active.length)return
+    $('#allOn').disabled=$('#allOff').disabled=true
+    try{
+      const data=Object.fromEntries(active.map(r=>[r.id,value]))
+      await F.setDoc(F.doc(db,'alerts',id),{choices:data},{merge:true})
+      if(id===uid)state.textContent=value?'Выбраны приход и уход всех сотрудников.':'Все подписки сняты.'
+    }catch{if(id===uid)state.textContent='Не удалось сохранить выбор.'}
+    finally{if(id===uid&&modal.open)render()}
+  }
+  $('#allOn').onclick=()=>bulk(3)
+  $('#allOff').onclick=()=>bulk(0)
   function render(){
     list.replaceChildren()
     const active=rows.filter(r=>!r.data().archived)
+    $('#prefCount').textContent=active.filter(r=>choices[r.id]).length+' из '+active.length
+    $('#allOn').disabled=$('#allOff').disabled=!loaded||!active.length
     if(!active.length){list.append(text('p','Добавьте сотрудников в отдел, чтобы выбрать события.'));return}
     for(const row of active){
+      if(!normalize(row.data().name).includes(normalize(search.value)))continue
       const label=row.data().name, group=text('div','')
       group.append(text('span',label))
       for(const [bit,action] of [[1,'Приход'],[2,'Уход']]){
@@ -81,6 +100,7 @@ export function activity({db,F,auth}){
       }
       list.append(group)
     }
+    if(!list.children.length)list.append(text('p','Ничего не найдено'))
   }
   async function deliver(id,p,gen){
     if(!uid||gen!==generation||!notify(choices[id],p))return
@@ -103,21 +123,26 @@ export function activity({db,F,auth}){
     const timer=setTimeout(async()=>{
       pending.delete(row.id)
       if(gen!==generation||!navigator.onLine||!notify(choices[row.id],p))return
-      try{
-        const fresh=(await F.getDocFromServer(row.ref)).data()
-        if(fresh?.eventId===p.eventId)await deliver(row.id,fresh,gen)
-      }catch{}
+      const fresh=rows.find(r=>r.id===row.id)
+      if(fresh&&!fresh.metadata.hasPendingWrites&&!fresh.metadata.fromCache&&fresh.data().eventId===p.eventId)
+        await deliver(row.id,fresh.data(),gen)
     },Math.max(1,p.changedAt.toMillis()+10500-Date.now()))
     pending.set(row.id,timer)
   }
+  let deadline=0
   async function sweep(){
     clearTimeout(resetTimer)
     if(!uid)return
     const now=Date.now(),gen=generation
     const todo=rows.filter(r=>!r.metadata.hasPendingWrites&&stale(r.data(),now)&&!running.has(r.id))
     if(navigator.onLine&&now>=retryAt&&todo.length){
-      for(const row of todo)running.add(row.id)
-      await Promise.all(todo.map(async row=>{
+      // Stagger reset attempts across connected devices and bound parallel transactions.
+      if(!deadline)deadline=now+Math.floor(Math.random()*3500)
+      if(now<deadline){resetTimer=setTimeout(sweep,deadline-now);return}
+      const batch=todo.slice(0,Math.max(0,4-running.size))
+      if(!batch.length)return
+      for(const row of batch)running.add(row.id)
+      await Promise.all(batch.map(async row=>{
         try{await reset(F,db,row.ref,now)}
         catch{retryAt=Date.now()+30000}
         finally{running.delete(row.id)}
@@ -125,9 +150,10 @@ export function activity({db,F,auth}){
       if(gen!==generation)return
     }
     const waiting=rows.some(r=>stale(r.data()))
+    if(!waiting)deadline=0
     $('#syncStatus').textContent=!navigator.onLine?'Нет сети · Отметки временно недоступны':waiting?'Синхронизация утреннего сброса…':''
     clearTimeout(resetTimer)
-    resetTimer=setTimeout(sweep,Math.max(300,Math.min(waiting?30000:60000,cutoff()+86400000-Date.now()+100)))
+    resetTimer=setTimeout(sweep,Math.max(300,Math.min(waiting&&navigator.onLine&&now>=retryAt?800:60000,cutoff()+86400000-Date.now()+100)))
   }
   for(const ev of ['online','offline','pageshow','focus'])window.addEventListener(ev,sweep)
   document.addEventListener('visibilitychange',sweep)
@@ -162,14 +188,19 @@ export function activity({db,F,auth}){
     finally{button.disabled=false}
   }
   function clear(){
-    generation++;uid='';rows=[];choices={};loaded=false;unsub();modal.close();importer.close()
+    deadline=retryAt=0;generation++;uid='';rows=[];choices={};loaded=false;unsub();modal.close();importer.close()
     previous.clear();pending.forEach(t=>clearTimeout(t));pending.clear();clearTimeout(resetTimer)
     $('#syncStatus').textContent=$('#toast').textContent='';list.replaceChildren()
     $('#settings').hidden=$('#importOpen').hidden=true
   }
   return {clear,start(m){
     clear();uid=auth.currentUser.uid;from=Date.now()
-    $('#settings').hidden=false;$('#importOpen').hidden=!m.owner
+    $('#settings').hidden=false;
+    const url=new URL(location.href)
+    if(url.searchParams.get('settings')==='1'){
+      url.searchParams.delete('settings');window.history.replaceState(null,'',url);$('#settings').click()
+    }
+    $('#importOpen').hidden=!m.owner
     unsub=F.onSnapshot(F.doc(db,'alerts',uid),s=>{
       choices=s.data()?.choices||{};loaded=true;if(modal.open)render()
     },()=>{choices={};loaded=false;state.textContent='Настройки недоступны.'})
