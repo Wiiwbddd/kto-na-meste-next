@@ -34,8 +34,7 @@ export function accounts({A,F,auth,db}){
     $('#adminError').textContent=''
     profile.close();$('#editUser').reset()
   }
-  panel.onclose=clear
-  $('#dismiss').onclick=()=>panel.close()
+  panel.addEventListener('leave',clear)
   $('#joinCancel').onclick=()=>join.close()
   join.onclose=()=>{$('#registration').reset();$('#joinError').textContent=''}
   $('#register').onclick=activate.onclick=()=>{
@@ -155,7 +154,7 @@ export function accounts({A,F,auth,db}){
       const id=await hash(await hash(code))
       const role=$('#inviteRole').value
       await F.setDoc(F.doc(db,'invites',id),{by:auth.currentUser.uid,role,created:F.serverTimestamp(),state:'open'})
-      if(!panel.open)return
+      if(panel.hidden)return
       $('#secret').hidden=false
       $('#secret').dataset.key=id
       $('#code').textContent=code.match(/.{4}/g).join('-')
@@ -169,19 +168,19 @@ export function accounts({A,F,auth,db}){
     catch{$('#copyCode').textContent='Выделите код вручную'}
   }
   $('#hideCode').onclick=()=>{$('#code').textContent='';$('#secret').hidden=true}
-  access.onclick=()=>{
+  panel.addEventListener('enter',()=>{
     clear()
     $('#inviteRole').value='viewer'
     $('#inviteRole [value=admin]').disabled=!canGrant()
-    panel.showModal()
+
     const listen=(q,fn)=>F.onSnapshot(q,s=>fn(s.docs.map(d=>({...d.data(),id:d.id,ref:d.ref}))),()=>{$('#adminError').textContent='Не удалось загрузить список. Проверьте доступ.'})
     const a=listen(F.collection(db,'members'),rows=>{members=rows;showUsers();showInvites()})
     const b=listen(F.query(F.collection(db,'invites'),F.orderBy('created','desc')),rows=>{invites=rows;showInvites()})
     const t=setInterval(showInvites,30000)
     stop=()=>{a();b();clearInterval(t)}
-  }
+  })
   return (m={},missing=false)=>{
-    clear(); panel.close();self=m
+    clear(); self=m
     access.hidden=m.role!=='admin'
     activate.hidden=!missing
     if(m.role||!auth.currentUser)join.close()

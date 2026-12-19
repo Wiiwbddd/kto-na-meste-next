@@ -62,22 +62,22 @@ dialog select{font:inherit;background:var(--bg);color:var(--ink);border:1px soli
 #login{gap:12px}
 nav{gap:5px}header{gap:1.8vw}
 @media(max-width:1150px){header{flex-wrap:wrap;height:auto;padding-block:10px}nav{width:100%;order:3}main{height:auto;grid-auto-rows:66px}}
-</style>
-<body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Kto na meste</strong>
-<nav hidden><span>Отдел</span><button id="logs" hidden>Логи</button><button id="admin" hidden>Админ</button><button id="activate" hidden>Ввести код</button><button id="add" hidden>+ Сотрудник</button><button id="view" hidden aria-pressed="false">Только просмотр</button><button id="logout">Выйти</button></nav>
+</style><link rel="stylesheet" href="pages.css?v=8">
+<body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Кто на месте</strong>
+<nav aria-label="Разделы" hidden><a href="#dept">Отдел</a><a href="#info">Информация</a><a id="logs" hidden href="#logs">Логи</a><a id="admin" hidden href="#admin">Админ</a></nav>
 <aside><div class="group" role="group" aria-label="Оформление">
 <button id="light" title="Светлая тема" aria-label="Светлая тема"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
 <button id="dark" title="Тёмная тема" aria-label="Тёмная тема"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg></button></div>
-<button id="full" title="Полный экран" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button></aside></header>
-<section hidden><h1>Отдел</h1><span id="here"></span><span id="away"></span><time></time></section><main hidden></main>
+<button id="full" title="Полный экран" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button><button id="activate" hidden>Ввести код</button><button id="logout" hidden title="Выйти из аккаунта"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Выйти</button></aside></header>
+<div id="deptPage" hidden><section hidden><h1>Отдел</h1><span id="here"></span><span id="away"></span><time></time><button id="view" hidden aria-pressed="false">Только просмотр</button><button class="primary" id="add" hidden>+ Сотрудник</button></section><main hidden></main><div id="empty" class="empty" hidden><svg viewBox="0 0 48 48"><circle cx="18" cy="16" r="8"/><path d="M4 39v-3q0-10 14-10t14 10v3M32 10q11 6 0 13M37 28q8 3 7 11"/></svg><h2>В отделе пока нет сотрудников</h2><p></p></div></div>
 
 <form id="login" hidden><h1>Вход в отдел</h1>
 <input type="email" placeholder="Электронная почта" autocomplete="username" required>
 <input type="password" placeholder="Пароль" autocomplete="current-password" required>
 <button>Войти</button><button type="button" class="link" id="register">Регистрация по приглашению</button><button type="button" class="link" id="reset">Забыли пароль?</button></form>
 <p id="msg" role="status">Подключение…</p>
-<dialog id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2><button class="link" id="closeLog">Закрыть</button></div>
-<p>Последние 100 действий · Время по Москве</p><div id="entries"></div></dialog>
+<div hidden class="page" id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2></div>
+<p>Последние 100 действий · Время по Москве</p><div id="entries"></div></div>
 <dialog id="card" aria-labelledby="heading"><form id="person">
 <h2 id="heading"></h2>
 <input id="personName" aria-label="Имя сотрудника" placeholder="Имя сотрудника" maxlength="80" required>
@@ -96,14 +96,14 @@ nav{gap:5px}header{gap:1.8vw}
 <div role="alert" id="joinError"></div>
 <button id="joinSubmit">Вступить</button><button class="link" type="button" id="joinCancel">Отмена</button>
 </form></dialog>
-<dialog id="panel" aria-labelledby="adminTitle">
-<div class="top"><h2 id="adminTitle">Администрирование</h2><button class="link" id="dismiss">Закрыть</button></div>
+<div hidden class="page" id="panel" aria-labelledby="adminTitle">
+<div class="top"><h2 id="adminTitle">Администрирование</h2></div>
 <div role="alert" id="adminError"></div>
-<h3>Пользователи</h3><div id="users"></div>
-<h3>Приглашения</h3><p>Один код для одного человека. Действует 24 часа.</p>
+<div class="columns"><div class="sheet"><h3>Пользователи</h3><div id="users"></div>
+</div><div class="sheet"><h3>Приглашения</h3><p>Один код для одного человека. Действует 24 часа.</p>
 <div class="actions"><select id="inviteRole" aria-label="Роль приглашённого"><option value="viewer">Наблюдатель</option><option value="editor">Оператор</option><option value="admin">Администратор</option></select><button id="issue">Создать код</button></div>
 <div hidden id="secret"><span id="code"></span><p id="receipt"></p><div class="actions"><button class="link" id="copyCode">Скопировать</button><button class="link" id="hideCode">Скрыть</button></div></div>
-<div id="issued"></div></dialog>
+<div id="issued"></div></div></div></div>
 <dialog id="profile" aria-labelledby="editTitle"><form id="editUser">
 <h2 id="editTitle">Пользователь</h2>
 <input name="display" aria-label="Отображаемое имя" required maxlength="80">
@@ -115,5 +115,22 @@ nav{gap:5px}header{gap:1.8vw}
 <div role="alert" id="editError"></div>
 <button>Сохранить</button><button type="button" class="link" id="end">Завершить сеансы</button><button type="button" class="link" id="block">Заблокировать</button><button type="button" class="link" id="editCancel">Закрыть</button>
 </form></dialog>
-<script type="module" src="app.js?v=accounts4"></script>
+<div id="infoPage" class="page" hidden>
+<div class="top"><h2>Информация</h2><button class="primary" id="newRecord">+ Добавить</button></div>
+<div class="tools">
+<div id="groups" aria-label="Справочники"><button data-group="people">Отдел</button><button data-group="north">Северяне</button><button data-group="drivers">Водители</button></div>
+<input type="search" id="search" placeholder="Имя, ФИО или телефон" aria-label="Поиск по имени, ФИО или телефону">
+<button id="archive" aria-pressed="false">Архив</button>
+</div>
+<div id="records"></div></div>
+<dialog id="record" aria-labelledby="recordTitle"><form id="recordForm">
+<h2 id="recordTitle"></h2><div id="fields"></div><div role="alert" id="recordError"></div>
+<div class="actions"><button type="button" class="link" id="archiveRecord">В архив</button><button type="button" class="link" id="recordCancel">Закрыть</button><button id="recordSave">Сохранить</button></div>
+</form></dialog>
+<dialog id="exitBox" aria-labelledby="exitTitle"><form id="exitForm">
+<h2 id="exitTitle">Выход из аккаунта</h2><p>Для выхода введите пароль текущего аккаунта.</p>
+<input type="password" id="exitPass" autocomplete="current-password" placeholder="Пароль" aria-label="Пароль для выхода" required>
+<div role="alert" id="exitError"></div><button id="exitConfirm">Выйти из аккаунта</button><button type="button" class="link" id="exitCancel">Отмена</button>
+</form></dialog>
+<script type="module" src="app.js?v=pages8"></script>
 </body></html>

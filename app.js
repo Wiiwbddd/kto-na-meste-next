@@ -1,4 +1,5 @@
-import {accounts} from './accounts.js?v=4'
+import {accounts} from './accounts.js?v=8'
+import {pages} from './pages.js?v=8'
 import {mark} from './mark.js'
 import {label} from './time.js'
 function refresh(){
@@ -39,7 +40,7 @@ async function connect(){
     try{ await A.signInWithEmailAndPassword(auth,email.value.trim(),password.value); form.reset() }
     catch(err){report(err)}
   }
-  $('#logout').onclick=()=>A.signOut(auth)
+  const ui=pages({A,F,auth,db,locked:()=>locked})
   const add=$('#add'), dialog=$('#card'), view=$('#view')
   const permissions=accounts({A,F,auth,db,msg})
   let locked=false, role='',canLog=false,canNote=false
@@ -61,7 +62,7 @@ async function connect(){
     finally{button.disabled=false}
   }
   view.onclick=()=>{
-    locked=!locked
+    locked=!locked;ui.refresh()
     view.setAttribute('aria-pressed',String(locked))
     logs.hidden=!canLog; add.hidden=locked||role!=='admin'
     grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=locked||role==='viewer')
@@ -100,14 +101,13 @@ async function connect(){
   const logs=$('#logs'), history=$('#history'), entries=$('#entries')
   let stopLog=()=>{}
   function closeLog(){
-    stopLog(); entries.replaceChildren(); history.close()
+    stopLog(); entries.replaceChildren()
   }
-  history.onclose=()=>{stopLog();entries.replaceChildren()}
-  $('#closeLog').onclick=closeLog
-  logs.onclick=()=>{
+  history.addEventListener('leave',closeLog)
+  history.addEventListener('enter',()=>{
     if(!canLog)return
     entries.textContent='Загрузка…'
-    history.showModal()
+
     const q=F.query(F.collection(db,'events'),F.orderBy('at','desc'),F.limit(100))
     stopLog=F.onSnapshot(q,events=>{
       entries.replaceChildren()
@@ -121,12 +121,12 @@ async function connect(){
         item.append(info); entries.append(item)
       }
     },()=>{entries.textContent='Журнал недоступен'})
-  }
+  })
   let stop=()=>{}
   A.onAuthStateChanged(auth,async user=>{
-    permissions()
+    ui.reset(user); permissions()
     stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg(''); add.hidden=true
-    form.hidden=!!user; $('nav').hidden=!user
+    form.hidden=!!user
     grid.hidden=$('section').hidden=true
     if(!user)return
     let token
@@ -150,11 +150,14 @@ async function connect(){
       canNote=role==='editor'&&m.notes===true
       view.hidden=role==='viewer'
       logs.hidden=!canLog; add.hidden=locked||role!=='admin'
+      ui.start(m)
       stopPeople=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),snap=>{
         grid.hidden=$('section').hidden=false
         grid.replaceChildren()
         let count=0
-        for(const row of snap.docs){
+        ui.rows(snap.docs)
+        const active=snap.docs.filter(r=>!r.data().archived)
+        for(const row of active){
           const p=row.data(), card=document.createElement('article')
           if(p.present)count++
           card.innerHTML='<div><button class="details"><b></b><time></time><small></small></button></div><button role="switch"></button>'
@@ -190,12 +193,12 @@ async function connect(){
           grid.append(card)
         }
         $('#here').textContent='На месте '+count
-        $('#away').textContent='Ушли '+(snap.size-count)
-        msg(snap.empty?'В отделе пока нет сотрудников':'')
+        $('#away').textContent='Ушли '+(active.length-count)
+        msg(''); $('#empty').hidden=!!active.length
       },denied)
     },denied)
     let stopPeople=()=>{}
-    function denied(){permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    function denied(){ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople()}
   })
 }
