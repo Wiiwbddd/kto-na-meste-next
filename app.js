@@ -1,3 +1,4 @@
+import {mark} from './mark.js'
 import {label} from './time.js'
 function refresh(){
   for(const time of document.querySelectorAll('article time')){
@@ -38,7 +39,7 @@ async function connect(){
     catch(err){report(err)}
   }
   $('#logout').onclick=()=>A.signOut(auth)
-  const add=$('#add'), dialog=$('dialog'), view=$('#view')
+  const add=$('#add'), dialog=$('#card'), view=$('#view')
   let locked=false, role=''
   const report=err=>msg(({
     'auth/network-request-failed':'Нет связи с Firebase. Проверьте подключение.',
@@ -60,7 +61,7 @@ async function connect(){
   view.onclick=()=>{
     locked=!locked
     view.setAttribute('aria-pressed',String(locked))
-    add.hidden=locked||role!=='admin'
+    logs.hidden=role!=='admin'; add.hidden=locked||role!=='admin'
     grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=locked||role==='viewer')
   }
   $('#cancel').onclick=()=>dialog.close()
@@ -93,16 +94,41 @@ async function connect(){
     dialog.showModal()
   }
   add.onclick=()=>details()
+  const logs=$('#logs'), history=$('#history'), entries=$('#entries')
+  let stopLog=()=>{}
+  function closeLog(){
+    stopLog(); entries.replaceChildren(); history.close()
+  }
+  history.onclose=()=>{stopLog();entries.replaceChildren()}
+  $('#closeLog').onclick=closeLog
+  logs.onclick=()=>{
+    if(role!=='admin')return
+    entries.textContent='Загрузка…'
+    history.showModal()
+    const q=F.query(F.collection(db,'events'),F.orderBy('at','desc'),F.limit(100))
+    stopLog=F.onSnapshot(q,events=>{
+      entries.replaceChildren()
+      if(events.empty)entries.textContent='Отметок пока нет'
+      const cancelled=new Set(events.docs.map(d=>d.data().cancelled))
+      for(const row of events.docs){
+        const e=row.data(), item=document.createElement('div'), info=document.createElement('small')
+        const action=e.cancelled?'Отмена '+(e.to?'ухода':'прихода'):e.to?'Приход':'Уход'
+        item.textContent=e.name+' · '+action+(cancelled.has(row.id)?' (отменено)':'')
+        info.textContent=(e.at?clock.format(e.at.toDate()):'Сохранение…')+' · '+(e.author===auth.currentUser?.uid?'Вы':e.author)
+        item.append(info); entries.append(item)
+      }
+    },()=>{entries.textContent='Журнал недоступен'})
+  }
   let stop=()=>{}
   A.onAuthStateChanged(auth,user=>{
-    stop(); dialog.close(); view.hidden=true; grid.replaceChildren(); msg(''); add.hidden=true
+    stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg(''); add.hidden=true
     form.hidden=!!user; $('nav').hidden=!user
     grid.hidden=$('section').hidden=true
     if(!user)return
     const unsub=F.onSnapshot(F.doc(db,'members',user.uid),profile=>{
-      stopPeople(); grid.replaceChildren()
+      stopPeople(); closeLog(); grid.replaceChildren()
       dialog.close(); role=profile.data()?.role; view.hidden=role==='viewer'
-      add.hidden=locked||role!=='admin'
+      logs.hidden=role!=='admin'; add.hidden=locked||role!=='admin'
       if(!['admin','editor','viewer'].includes(role)){denied();return}
       stopPeople=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),snap=>{
         grid.hidden=$('section').hidden=false
@@ -126,13 +152,19 @@ async function connect(){
           toggle.setAttribute('aria-checked',String(!!p.present))
           toggle.onclick=async()=>{
             toggle.disabled=true
+            const ref=F.doc(F.collection(db,'events'))
             try{
               await F.runTransaction(db,async tx=>{
                 const current=(await tx.get(row.ref)).data()
-                if(current.version!==p.version)throw Error()
-                tx.update(row.ref,{present:!p.present,version:p.version+1,changedBy:user.uid,changedAt:F.serverTimestamp()})
+                if(current.version!==p.version)throw Error('conflict')
+                const next=mark(current,user.uid,ref.id,F.serverTimestamp())
+                tx.update(row.ref,next)
+                tx.set(ref,{person:row.id,name:current.name,author:user.uid,at:F.serverTimestamp(),
+                  from:current.present,to:next.present,cancelled:next.undo?current.eventId:null})
               })
-            }catch{msg('Отметка не сохранена. Проверьте соединение и актуальный статус.')}
+            }catch(err){
+              msg(err.message==='conflict'?'Карточку уже изменили. Проверьте текущий статус.':'Отметка не сохранена. Проверьте связь, время и статус.')
+            }
             finally{toggle.disabled=locked}
           }
           grid.append(card)
@@ -143,7 +175,7 @@ async function connect(){
       },denied)
     },denied)
     let stopPeople=()=>{}
-    function denied(){stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    function denied(){closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople()}
   })
 }
