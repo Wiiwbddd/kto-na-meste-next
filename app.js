@@ -1,3 +1,4 @@
+import {accounts} from './accounts.js?v=4'
 import {mark} from './mark.js'
 import {label} from './time.js'
 function refresh(){
@@ -40,7 +41,8 @@ async function connect(){
   }
   $('#logout').onclick=()=>A.signOut(auth)
   const add=$('#add'), dialog=$('#card'), view=$('#view')
-  let locked=false, role=''
+  const permissions=accounts({A,F,auth,db,msg})
+  let locked=false, role='',canLog=false,canNote=false
   const report=err=>msg(({
     'auth/network-request-failed':'Нет связи с Firebase. Проверьте подключение.',
     'auth/too-many-requests':'Слишком много попыток. Попробуйте позже.',
@@ -61,22 +63,23 @@ async function connect(){
   view.onclick=()=>{
     locked=!locked
     view.setAttribute('aria-pressed',String(locked))
-    logs.hidden=role!=='admin'; add.hidden=locked||role!=='admin'
+    logs.hidden=!canLog; add.hidden=locked||role!=='admin'
     grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=locked||role==='viewer')
   }
   $('#cancel').onclick=()=>dialog.close()
   function details(row){
-    const p=row?.data(), writable=role==='admin'&&!locked
+    const p=row?.data(), writable=(role==='admin'||(p&&canNote))&&!locked
     $('#heading').textContent=p?'Карточка сотрудника':'Новый сотрудник'
     $('#personName').value=p?.name||''
     $('#note').value=p?.note||''
     $('#note').hidden=!p
-    $('#personName').readOnly=$('#note').readOnly=$('#save').hidden=!writable
+    $('#personName').readOnly=!writable||role!=='admin'
+    $('#note').readOnly=$('#save').hidden=!writable
     $('#stamp').textContent=p?label(p.changedAt?.toMillis(),p.present,Date.now(),true):''
     $('#problem').textContent=''
     $('#person').onsubmit=async e=>{
       e.preventDefault()
-      if(!writable||role!=='admin'||locked)return
+      if(!writable||locked)return
       const name=$('#personName').value.trim(),note=$('#note').value.trim()
       if(!name){$('#problem').textContent='Укажите имя';return}
       $('#save').disabled=true
@@ -85,7 +88,7 @@ async function connect(){
         else await F.runTransaction(db,async tx=>{
           const current=(await tx.get(row.ref)).data()
           if(current.version!==p.version)throw Error('conflict')
-          tx.update(row.ref,{name,note,version:p.version+1})
+          tx.update(row.ref,{...(role==='admin'?{name}:{}),note,version:p.version+1})
         })
         dialog.close()
       }catch(err){$('#problem').textContent=err.message==='conflict'?'Карточка изменилась. Откройте её заново.':'Не удалось сохранить. Проверьте связь и права.'}
@@ -102,7 +105,7 @@ async function connect(){
   history.onclose=()=>{stopLog();entries.replaceChildren()}
   $('#closeLog').onclick=closeLog
   logs.onclick=()=>{
-    if(role!=='admin')return
+    if(!canLog)return
     entries.textContent='Загрузка…'
     history.showModal()
     const q=F.query(F.collection(db,'events'),F.orderBy('at','desc'),F.limit(100))
@@ -120,16 +123,33 @@ async function connect(){
     },()=>{entries.textContent='Журнал недоступен'})
   }
   let stop=()=>{}
-  A.onAuthStateChanged(auth,user=>{
+  A.onAuthStateChanged(auth,async user=>{
+    permissions()
     stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg(''); add.hidden=true
     form.hidden=!!user; $('nav').hidden=!user
     grid.hidden=$('section').hidden=true
     if(!user)return
-    const unsub=F.onSnapshot(F.doc(db,'members',user.uid),profile=>{
+    let token
+    try{token=await user.getIdTokenResult()}catch{msg('Не удалось проверить сеанс. Войдите заново.');return}
+    if(auth.currentUser!==user)return
+    const unsub=F.onSnapshot(F.doc(db,'members',user.uid),{includeMetadataChanges:true},profile=>{
+      if(profile.metadata.hasPendingWrites||auth.currentUser!==user)return
       stopPeople(); closeLog(); grid.replaceChildren()
-      dialog.close(); role=profile.data()?.role; view.hidden=role==='viewer'
-      logs.hidden=role!=='admin'; add.hidden=locked||role!=='admin'
+      dialog.close()
+      const m=profile.data()
+      if(!m){denied();permissions({},true);msg('Введите код приглашения для доступа к отделу.');return}
+      if(m.blocked||token.claims.auth_time*1000<=(m.cutoff?.toMillis()||0)){
+        denied()
+        A.signOut(auth).then(()=>msg(m.blocked?'Доступ заблокирован.':'Сеанс завершён. Войдите снова.'))
+        return
+      }
+      role=m.role
       if(!['admin','editor','viewer'].includes(role)){denied();return}
+      permissions(m)
+      canLog=role==='admin'||m.logs===true
+      canNote=role==='editor'&&m.notes===true
+      view.hidden=role==='viewer'
+      logs.hidden=!canLog; add.hidden=locked||role!=='admin'
       stopPeople=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),snap=>{
         grid.hidden=$('section').hidden=false
         grid.replaceChildren()
@@ -175,7 +195,7 @@ async function connect(){
       },denied)
     },denied)
     let stopPeople=()=>{}
-    function denied(){closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    function denied(){permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople()}
   })
 }
