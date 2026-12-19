@@ -4,15 +4,17 @@ const text=(tag,str)=>Object.assign(document.createElement(tag),{textContent:str
 const clock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',timeStyle:'medium'})
 const deviceKey='dept.notify.'
 const normalize=v=>v.trim().toLocaleLowerCase('ru').replace(/\s+/g,' ')
-export function plan(raw,known){
+export function plan(raw,known,profiles=new Map()){
   const names=[],seen=new Set(known.map(normalize))
   let duplicates=0
   for(const s of raw.split(/\r?\n/)){
-    const name=s.trim()
+    if(!s.trim())continue
+    const [name,rank='',extra='',phone='',...rest]=s.split(/[|\t]/).map(v=>v.trim())
+    if(!name||rest.length||rank.length>200||extra.length>1000||phone.length>200)throw Error('Проверьте поля и разделители.')
     if(!name)continue
     if(name.length>80)throw Error('Имя длиннее 80 символов. Проверьте список.')
     if(seen.has(normalize(name))){duplicates++;continue}
-    names.push(name);seen.add(normalize(name))
+    profiles.set(name,{rank,extra,phone});names.push(name);seen.add(normalize(name))
   }
   if(names.length>200)throw Error('За один раз можно добавить до 200 человек.')
   return {names,duplicates}
@@ -133,8 +135,11 @@ export function activity({db,F,auth}){
   $('#importOpen').onclick=()=>{raw.value='';result.textContent='';importer.showModal()}
   $('#importClose').onclick=()=>importer.close()
   importer.onclose=()=>{raw.value='';result.textContent=''}
+  const profiles=new Map()
+  importer.addEventListener("close",()=>profiles.clear())
   function preview(){
-    const data=plan(raw.value,rows.map(r=>r.data().name))
+    profiles.clear()
+    const data=plan(raw.value,rows.map(r=>r.data().name),profiles)
     result.textContent='Новых имён — '+data.names.length+'. Пропущено повторов — '+data.duplicates+'.'
     return data.names
   }
@@ -143,13 +148,13 @@ export function activity({db,F,auth}){
     const button=e.currentTarget
     button.disabled=true
     try{
-      const names=preview()
+      const names=preview(), snapshot=new Map(profiles)
       if(!names.length)return
       const now=Date.now(), batch=F.writeBatch(db)
       for(const [i,name] of names.entries()){
         const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(normalize(name)))
         const key=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
-        batch.set(F.doc(db,'people','imp_'+key),{name,position:now+i,present:false,version:0})
+        batch.set(F.doc(db,'people','imp_'+key),{name,...snapshot.get(name),position:now+i,present:false,version:0})
       }
       await batch.commit()
       raw.value='';result.textContent='Добавлено в отдел — '+names.length+'.'

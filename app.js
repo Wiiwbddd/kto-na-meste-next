@@ -1,4 +1,4 @@
-import {activity} from './activity.js?v=morning1'
+import {activity} from './activity.js?v=cards2'
 import {stale} from './day.js'
 import {accounts} from './accounts.js?v=8'
 import {pages} from './pages.js?v=9'
@@ -36,6 +36,31 @@ async function connect(){
   const [core,A,F]=await Promise.all(['app','auth','firestore'].map(sdk))
   const app=core.initializeApp(config), auth=A.getAuth(app), db=F.getFirestore(app)
   const form=$('form'), grid=$('main')
+  let mode='all',compact=localStorage.getItem('compact')==='yes'
+  const search=$('#findStaff'),density=$('#density')
+  const fold=s=>s.toLowerCase().replaceAll('ё','е')
+  function filter(){
+    const q=fold(search.value.trim()),digits=q.replace(/\D/g,'')
+    let shown=0
+    for(const card of grid.children){
+      const match=card.lookup.includes(q)||(digits&&!/[а-яa-z]/.test(q)&&card.number.includes(digits))
+      card.hidden=!match||(mode!=='all'&&mode!==card.dataset.present)
+      if(!card.hidden)shown++
+    }
+    $('#noMatch').hidden=!!shown||!grid.childElementCount
+    grid.hidden=!shown
+    grid.classList.toggle('expanded',!compact)
+    density.textContent=compact?'Подробные карточки':'Компактные карточки'
+    for(const b of $('#modes').children)b.setAttribute('aria-pressed',String(mode===b.dataset.mode))
+  }
+  search.oninput=filter
+  for(const b of $('#modes').children)b.onclick=()=>{mode=b.dataset.mode;filter()}
+  density.onclick=()=>{compact=!compact;localStorage.setItem('compact',compact?'yes':'no');filter()}
+  const authors=new Map()
+  function updateAuthors(){
+    for(const el of grid.querySelectorAll('.by'))el.textContent=authors.get(el.uid)||'Сотрудник'
+  }
+  const fields={rank:$('#staffRank'),extra:$('#staffExtra'),phone:$('#staffPhone')}
   form.onsubmit=async e=>{
     e.preventDefault()
     const [email,password]=form.querySelectorAll('input')
@@ -75,6 +100,11 @@ async function connect(){
     const p=row?.data(), writable=(role==='admin'||(p&&canNote))&&!locked
     $('#heading').textContent=p?'Карточка сотрудника':'Новый сотрудник'
     $('#personName').value=p?.name||''
+    for(const [k,input] of Object.entries(fields)){
+      input.value=p?.[k]||''
+      input.readOnly=!writable||role!=='admin'
+      input.hidden=input.readOnly&&!input.value
+    }
     $('#note').value=p?.note||''
     $('#note').hidden=!p
     $('#personName').readOnly=!writable||role!=='admin'
@@ -85,14 +115,18 @@ async function connect(){
       e.preventDefault()
       if(!writable||locked)return
       const name=$('#personName').value.trim(),note=$('#note').value.trim()
+      const profile=Object.fromEntries(Object.entries(fields).map(([k,input])=>[k,input.value.trim()]))
       if(!name){$('#problem').textContent='Укажите имя';return}
       $('#save').disabled=true
       try{
-        if(!row)await F.addDoc(F.collection(db,'people'),{name,position:Date.now(),present:false,version:0})
+        if(!row)await F.addDoc(F.collection(db,'people'),{name,...profile,position:Date.now(),present:false,version:0})
         else await F.runTransaction(db,async tx=>{
           const current=(await tx.get(row.ref)).data()
           if(current.version!==p.version)throw Error('conflict')
-          if(name!==current.name||note!==(current.note||''))tx.update(row.ref,{...(role==='admin'?{name}:{}),note,version:p.version+1})
+          const changes={}
+          if(role==='admin')for(const [k,v] of Object.entries({name,...profile}))if(v!==(current[k]||''))changes[k]=v
+          if(note!==(current.note||''))changes.note=note
+          if(Object.keys(changes).length)tx.update(row.ref,{...changes,version:p.version+1})
         })
         dialog.close()
       }catch(err){$('#problem').textContent=err.message==='conflict'?'Карточка изменилась. Откройте её заново.':'Не удалось сохранить. Проверьте связь и права.'}
@@ -129,6 +163,7 @@ async function connect(){
   A.onAuthStateChanged(auth,async user=>{
     daily.clear(); ui.reset(user); permissions()
     stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg(''); add.hidden=true
+    mode="all";search.value="";authors.clear()
     form.hidden=!!user
     grid.hidden=$('section').hidden=true
     if(!user)return
@@ -137,7 +172,7 @@ async function connect(){
     if(auth.currentUser!==user)return
     const unsub=F.onSnapshot(F.doc(db,'members',user.uid),{includeMetadataChanges:true},profile=>{
       if(profile.metadata.hasPendingWrites||auth.currentUser!==user)return
-      stopPeople(); closeLog(); grid.replaceChildren()
+      stopAuthors();authors.clear();stopPeople(); closeLog(); grid.replaceChildren()
       dialog.close()
       const m=profile.data()
       if(!m){denied();permissions({},true);msg('Введите код приглашения для доступа к отделу.');return}
@@ -149,6 +184,12 @@ async function connect(){
       role=m.role
       if(!['admin','editor','viewer'].includes(role)){denied();return}
       permissions(m)
+      authors.set(user.uid,'Вы')
+      if(role==='admin')stopAuthors=F.onSnapshot(F.collection(db,'members'),snap=>{
+        authors.clear()
+        for(const r of snap.docs)authors.set(r.id,r.id===user.uid?'Вы':r.data().name||(r.data().owner?'Владелец':'Сотрудник'))
+        updateAuthors()
+      })
       canLog=role==='admin'||m.logs===true
       canNote=role==='editor'&&m.notes===true
       view.hidden=role==='viewer'
@@ -163,7 +204,21 @@ async function connect(){
         for(const row of active){
           const p=row.data(), card=document.createElement('article')
           if(p.present)count++
-          card.innerHTML='<div><button class="details"><b></b><time></time><small></small></button></div><button role="switch"></button>'
+          card.innerHTML='<div><button class="details"><b></b><span class="job"></span></button><a class="call"></a><button class="when"><span class="by"></span><time></time></button></div><button role="switch"></button><button class="memo"></button>'
+          card.dataset.present=String(p.present)
+          card.lookup=fold([p.name,p.fullName,p.rank,p.extra,p.phone].join(' '))
+          card.number=(p.phone||'').replace(/\D/g,'')
+          const job=card.querySelector('.job'),call=card.querySelector('.call'),by=card.querySelector('.by')
+          job.textContent=[p.rank,p.extra].filter(Boolean).join(' · ')
+          job.title=job.textContent
+          card.dataset.group=/руководител/i.test(p.extra)?'lead':/канцеляр|специалист/i.test(p.extra)?'office':/помощ/i.test(p.extra)?'support':/следоват/i.test(p.extra)||/лейтенант/i.test(p.rank)?'field':'other'
+          if(p.phone){
+            call.textContent=p.phone
+            if(card.number.length>=5)call.href='tel:'+(p.phone.startsWith('+')?'+':'')+card.number
+          }
+          by.uid=p.changedBy
+          by.hidden=!p.changedBy||p.changedBy==='system'||!!p.undo
+          card.querySelector('.when').onclick=()=>details(row)
           card.querySelector('b').textContent=p.name
           const time=card.querySelector('time'), at=p.changedAt?.toMillis()
           time.dataset.at=at??''
@@ -173,7 +228,11 @@ async function connect(){
           time.textContent=label(at,p.present,Date.now(),false,isReset)
           time.title=label(at,p.present,Date.now(),true,isReset)
           card.querySelector('.details').onclick=()=>details(row)
-          card.querySelector('small').textContent=p.note||''
+          const memo=card.querySelector('.memo')
+          memo.textContent=p.note||'+ Примечание'
+          memo.classList.toggle('blank',!p.note)
+          memo.title=p.note||'Примечание'
+          memo.onclick=()=>{details(row);$('#note').focus()}
           const toggle=card.querySelector('[role=switch]')
           toggle.disabled=locked||role==='viewer'
           toggle.setAttribute('aria-label',p.name+' на месте')
@@ -198,14 +257,16 @@ async function connect(){
           }
           grid.append(card)
         }
-        $('#here').textContent='На месте '+count
+        $('#tools').hidden=!active.length
+        updateAuthors();filter()
+        $('#here').textContent='На месте '+count+' из '+active.length
         $('#away').textContent='Ушли '+(active.length-count)
         msg(''); $('#empty').hidden=!!active.length
       },denied)
     },denied)
-    let stopPeople=()=>{}
-    function denied(){daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
-    stop=()=>{unsub();stopPeople()}
+    let stopPeople=()=>{},stopAuthors=()=>{}
+    function denied(){stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    stop=()=>{unsub();stopPeople();stopAuthors()}
   })
 }
 connect().catch(()=>msg('Подключение к Firebase пока недоступно.'))
