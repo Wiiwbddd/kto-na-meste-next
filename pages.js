@@ -3,7 +3,7 @@ const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent
 const groups={people:'Отдел',north:'Северяне',drivers:'Водители'}
 const common={name:'Как называют',fullName:'ФИО',rank:'Звание',phone:'Телефон',extra:'Дополнительная информация'}
 const fieldsFor={
-  people:{...common,note:'Примечание'},
+  people:{...common,extra:'Должность и дополнительная информация',note:'Примечание'},
   north:{...common,third:'На 3',fourth:'На 4',reason:'Кто разрешил или причина'},
   drivers:{...common,car:'Марка автомобиля',plate:'Госномер',assigned:'За кем закреплён'}
 }
@@ -150,7 +150,7 @@ export function pages({A,F,auth,db,locked}){
     modal.showModal()
   }
   function refresh(){
-    $('#empty p').textContent=member?.role==='admin'&&!locked()?'Нажмите «+ Сотрудник», чтобы добавить первую карточку.':'Здесь появятся карточки сотрудников отдела.'
+    $('#empty p').textContent=member?.role==='admin'&&!locked()?'Откройте «Информация» → «Отдел» → «+ Добавить».':'Здесь появятся карточки сотрудников отдела.'
     render()
   }
   return {
@@ -162,6 +162,12 @@ export function pages({A,F,auth,db,locked}){
       leave();member=m;$('nav').hidden=false
       refresh()
       navigate()
+    },
+    showStaff(name){
+      group='people';archived=false;search.value=name
+      location.hash='info'
+      navigate()
+      list.scrollTop=list.scrollLeft=0
     },
     rows(rows){people=rows;render()},
     refresh

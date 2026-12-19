@@ -190,3 +190,6 @@ body:has(#layoutDialog[open]){overflow:hidden}
 #records td a{color:var(--blue);text-decoration:none;white-space:nowrap}
 #records td a:hover{text-decoration:underline}
 @media(max-width:1150px){#infoPage.page{height:calc(100dvh - 115px);padding:12px}#records th,#records td{padding:10px}#records :is(td,th):first-child{min-width:130px;max-width:145px}}
+
+#card{padding:22px;overflow-wrap:anywhere}
+#card h2{margin:0 0 16px}#summaryFields dt{color:var(--muted);font-size:13px;margin:12px 0 3px}#summaryFields dd{margin:0;font-size:16px;white-space:pre-wrap}#card .actions{margin-top:22px;display:flex;justify-content:space-between}#toDirectory{width:auto}

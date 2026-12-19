@@ -2,7 +2,7 @@ import {layout} from './layout.js?v=grid1'
 import {activity} from './activity.js?v=cards2'
 import {stale} from './day.js'
 import {accounts} from './accounts.js?v=8'
-import {pages} from './pages.js?v=grid1'
+import {pages} from './pages.js?v=grid2'
 import {mark} from './mark.js?v=morning1'
 import {label} from './time.js?v=morning1'
 function refresh(){
@@ -62,7 +62,6 @@ async function connect(){
   function updateAuthors(){
     for(const el of grid.querySelectorAll('.by'))el.textContent=authors.get(el.uid)||'Сотрудник'
   }
-  const fields={rank:$('#staffRank'),extra:$('#staffExtra'),phone:$('#staffPhone')}
   form.onsubmit=async e=>{
     e.preventDefault()
     const [email,password]=form.querySelectorAll('input')
@@ -71,9 +70,9 @@ async function connect(){
   }
   const daily=activity({F,db,auth})
   const ui=pages({A,F,auth,db,locked:()=>locked})
-  const add=$('#add'), dialog=$('#card'), view=$('#view')
+  const dialog=$('#card'), view=$('#view')
   const permissions=accounts({A,F,auth,db,msg})
-  let locked=false, role='',canLog=false,canNote=false
+  let locked=false, role='',canLog=false
   const editor=layout({F,db,grid,allowed:()=>role==='admin'&&!locked})
   $('#deptPage').addEventListener('leave',()=>$('#layoutDialog').close())
   const report=err=>msg(({
@@ -96,49 +95,24 @@ async function connect(){
   view.onclick=()=>{
     locked=!locked;ui.refresh();editor.refresh()
     view.setAttribute('aria-pressed',String(locked))
-    logs.hidden=!canLog; add.hidden=locked||role!=='admin'
+    logs.hidden=!canLog
     grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=locked||role==='viewer')
   }
   $('#cancel').onclick=()=>dialog.close()
   function details(row){
-    const p=row?.data(), writable=(role==='admin'||(p&&canNote))&&!locked
-    $('#heading').textContent=p?'Карточка сотрудника':'Новый сотрудник'
-    $('#personName').value=p?.name||''
-    for(const [k,input] of Object.entries(fields)){
-      input.value=p?.[k]||''
-      input.readOnly=!writable||role!=='admin'
-      input.hidden=input.readOnly&&!input.value
+    const p=row.data(),list=$('#summaryFields')
+    $('#heading').textContent=p.name
+    list.replaceChildren()
+    const stamp=label(p.changedAt?.toMillis(),p.present,Date.now(),true,p.resetAt?.isEqual(p.changedAt))
+    for(const [key,value] of [['ФИО',p.fullName],['Звание',p.rank],['Должность и доп. информация',p.extra],['Телефон',p.phone],['Последняя отметка',stamp],['Примечание',p.note]]){
+      if(!value)continue
+      const dt=document.createElement('dt'),dd=document.createElement('dd')
+      dt.textContent=key;dd.textContent=value;list.append(dt,dd)
     }
-    $('#note').value=p?.note||''
-    $('#note').hidden=!p
-    $('#personName').readOnly=!writable||role!=='admin'
-    $('#note').readOnly=$('#save').hidden=!writable
-    $('#stamp').textContent=p?label(p.changedAt?.toMillis(),p.present,Date.now(),true,p.resetAt?.isEqual(p.changedAt)):''
-    $('#problem').textContent=''
-    $('#person').onsubmit=async e=>{
-      e.preventDefault()
-      if(!writable||locked)return
-      const name=$('#personName').value.trim(),note=$('#note').value.trim()
-      const profile=Object.fromEntries(Object.entries(fields).map(([k,input])=>[k,input.value.trim()]))
-      if(!name){$('#problem').textContent='Укажите имя';return}
-      $('#save').disabled=true
-      try{
-        if(!row)await F.addDoc(F.collection(db,'people'),{name,...profile,position:Date.now(),present:false,version:0})
-        else await F.runTransaction(db,async tx=>{
-          const current=(await tx.get(row.ref)).data()
-          if(current.version!==p.version)throw Error('conflict')
-          const changes={}
-          if(role==='admin')for(const [k,v] of Object.entries({name,...profile}))if(v!==(current[k]||''))changes[k]=v
-          if(note!==(current.note||''))changes.note=note
-          if(Object.keys(changes).length)tx.update(row.ref,{...changes,version:p.version+1})
-        })
-        dialog.close()
-      }catch(err){$('#problem').textContent=err.message==='conflict'?'Карточка изменилась. Откройте её заново.':'Не удалось сохранить. Проверьте связь и права.'}
-      finally{$('#save').disabled=false}
-    }
+    $('#toDirectory').onclick=()=>{dialog.close();ui.showStaff(p.name)}
     dialog.showModal()
   }
-  add.onclick=()=>details()
+  dialog.onclose=()=>{$('#summaryFields').replaceChildren();$('#heading').textContent='';$('#toDirectory').onclick=null}
   const logs=$('#logs'), history=$('#history'), entries=$('#entries')
   let stopLog=()=>{}
   function closeLog(){
@@ -166,7 +140,7 @@ async function connect(){
   let stop=()=>{}
   A.onAuthStateChanged(auth,async user=>{
     editor.stop();daily.clear(); ui.reset(user); permissions()
-    stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg(''); add.hidden=true
+    stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg('')
     mode="all";search.value="";authors.clear()
     form.hidden=!!user
     grid.hidden=$('section').hidden=true
@@ -195,9 +169,8 @@ async function connect(){
         updateAuthors()
       })
       canLog=role==='admin'||m.logs===true
-      canNote=role==='editor'&&m.notes===true
       view.hidden=role==='viewer'
-      logs.hidden=!canLog; add.hidden=locked||role!=='admin'
+      logs.hidden=!canLog
       ui.start(m);daily.start(m);editor.start()
       stopPeople=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),{includeMetadataChanges:true},snap=>{
         grid.hidden=$('section').hidden=false
@@ -234,10 +207,10 @@ async function connect(){
           time.title=label(at,p.present,Date.now(),true,isReset)
           card.querySelector('.details').onclick=()=>details(row)
           const memo=card.querySelector('.memo')
-          memo.textContent=p.note||'+ Примечание'
+          memo.hidden=!p.note;memo.textContent=p.note||''
           memo.classList.toggle('blank',!p.note)
           memo.title=p.note||'Примечание'
-          memo.onclick=()=>{details(row);$('#note').focus()}
+          memo.onclick=()=>details(row)
           const toggle=card.querySelector('[role=switch]')
           toggle.disabled=locked||role==='viewer'
           toggle.setAttribute('aria-label',p.name+' на месте')
@@ -270,7 +243,7 @@ async function connect(){
       },denied)
     },denied)
     let stopPeople=()=>{},stopAuthors=()=>{}
-    function denied(){editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    function denied(){editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople();stopAuthors()}
   })
 }
