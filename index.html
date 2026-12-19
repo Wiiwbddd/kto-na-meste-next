@@ -42,9 +42,29 @@ article .details{width:100%;height:auto;text-align:left;display:block;padding:0}
 #entries small{font-size:13px}#msg:not(:empty){position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel);padding:14px 20px;box-shadow:0 3px 20px #0001;border-radius:16px;width:max-content;max-width:90%;pointer-events:none}
 main:empty+#login+#msg{position:static;transform:none;margin:12vh auto}
 @media(min-width:1051px){header{gap:2vw}nav{gap:8px}}
+#panel{width:min(94vw,640px);padding:24px;max-height:88dvh}
+#panel h2,#panel h3{margin:0}#panel h3{font-size:17px;margin:22px 0 10px}
+#panel .top,.accountRow,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#panel button{width:auto;min-height:36px}dialog button.link{min-height:36px}
+.accountRow{border-bottom:1px solid var(--line);padding:10px 0;font-weight:550;overflow-wrap:anywhere}
+.accountRow small,#receipt,#panel p,#join p{font-weight:400;font-size:13px;color:var(--muted);line-height:1.45}
+.accountRow button{flex:none}
+dialog select{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:12px;width:100%;min-width:0}
+#issue{background:#0067d9;color:white;padding:0 15px;height:44px}
+#secret{background:var(--bg);padding:14px;border-radius:12px;margin:14px 0}
+#code{display:block;font:600 16px monospace;overflow-wrap:anywhere;user-select:all;line-height:1.6}
+#panel [role=alert],dialog [role=alert],#block{color:var(--ink);font-weight:550}
+#adminError:empty,#joinError:empty,#editError:empty{display:none}
+#editUser label{display:flex;align-items:center;gap:10px}
+#editUser input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+#editUser{gap:12px}#panel button:disabled{opacity:.5}
+#panel .actions{flex-wrap:wrap}#inviteRole{flex:1;min-width:145px}
+#login{gap:12px}
+nav{gap:5px}header{gap:1.8vw}
+@media(max-width:1150px){header{flex-wrap:wrap;height:auto;padding-block:10px}nav{width:100%;order:3}main{height:auto;grid-auto-rows:66px}}
 </style>
 <body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Kto na meste</strong>
-<nav hidden><span>Отдел</span><button id="logs" hidden>Логи</button><button id="add" hidden>+ Сотрудник</button><button id="view" hidden aria-pressed="false">Только просмотр</button><button id="logout">Выйти</button></nav>
+<nav hidden><span>Отдел</span><button id="logs" hidden>Логи</button><button id="admin" hidden>Админ</button><button id="activate" hidden>Ввести код</button><button id="add" hidden>+ Сотрудник</button><button id="view" hidden aria-pressed="false">Только просмотр</button><button id="logout">Выйти</button></nav>
 <aside><div class="group" role="group" aria-label="Оформление">
 <button id="light" title="Светлая тема" aria-label="Светлая тема"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
 <button id="dark" title="Тёмная тема" aria-label="Тёмная тема"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg></button></div>
@@ -54,7 +74,7 @@ main:empty+#login+#msg{position:static;transform:none;margin:12vh auto}
 <form id="login" hidden><h1>Вход в отдел</h1>
 <input type="email" placeholder="Электронная почта" autocomplete="username" required>
 <input type="password" placeholder="Пароль" autocomplete="current-password" required>
-<button>Войти</button><button type="button" class="link" id="reset">Забыли пароль?</button></form>
+<button>Войти</button><button type="button" class="link" id="register">Регистрация по приглашению</button><button type="button" class="link" id="reset">Забыли пароль?</button></form>
 <p id="msg" role="status">Подключение…</p>
 <dialog id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2><button class="link" id="closeLog">Закрыть</button></div>
 <p>Последние 100 действий · Время по Москве</p><div id="entries"></div></dialog>
@@ -66,5 +86,34 @@ main:empty+#login+#msg{position:static;transform:none;margin:12vh auto}
 <p id="problem" role="alert"></p>
 <button id="save">Сохранить</button><button type="button" class="link" id="cancel">Закрыть</button>
 </form></dialog>
-<script type="module" src="app.js?v=events2"></script>
+<dialog id="join" aria-labelledby="joinTitle"><form id="registration">
+<h2 id="joinTitle">Вступить в отдел</h2>
+<p>Код выдаёт администратор. Для следующих входов понадобятся почта и пароль.</p>
+<input name="invitation" aria-label="Код приглашения" placeholder="Код приглашения" autocomplete="off" required>
+<input name="display" aria-label="Имя" placeholder="Ваше имя" autocomplete="name" maxlength="80" required>
+<input class="credential" type="email" name="email" aria-label="Почта" placeholder="Электронная почта" autocomplete="username" required>
+<input class="credential" type="password" name="password" aria-label="Пароль" placeholder="Пароль от 8 символов" autocomplete="new-password" minlength="8" required>
+<div role="alert" id="joinError"></div>
+<button id="joinSubmit">Вступить</button><button class="link" type="button" id="joinCancel">Отмена</button>
+</form></dialog>
+<dialog id="panel" aria-labelledby="adminTitle">
+<div class="top"><h2 id="adminTitle">Администрирование</h2><button class="link" id="dismiss">Закрыть</button></div>
+<div role="alert" id="adminError"></div>
+<h3>Пользователи</h3><div id="users"></div>
+<h3>Приглашения</h3><p>Один код для одного человека. Действует 24 часа.</p>
+<div class="actions"><select id="inviteRole" aria-label="Роль приглашённого"><option value="viewer">Наблюдатель</option><option value="editor">Оператор</option><option value="admin">Администратор</option></select><button id="issue">Создать код</button></div>
+<div hidden id="secret"><span id="code"></span><p id="receipt"></p><div class="actions"><button class="link" id="copyCode">Скопировать</button><button class="link" id="hideCode">Скрыть</button></div></div>
+<div id="issued"></div></dialog>
+<dialog id="profile" aria-labelledby="editTitle"><form id="editUser">
+<h2 id="editTitle">Пользователь</h2>
+<input name="display" aria-label="Отображаемое имя" required maxlength="80">
+<select name="level" aria-label="Роль"><option value="viewer">Наблюдатель</option><option value="editor">Оператор</option><option value="admin">Администратор</option></select>
+<label><input name="logs" type="checkbox">Просмотр логов</label>
+<label><input name="directory" type="checkbox">Редактирование справочника</label>
+<label><input name="notes" type="checkbox">Изменение примечаний</label>
+<label><input name="grant" type="checkbox">Назначение администраторов</label>
+<div role="alert" id="editError"></div>
+<button>Сохранить</button><button type="button" class="link" id="end">Завершить сеансы</button><button type="button" class="link" id="block">Заблокировать</button><button type="button" class="link" id="editCancel">Закрыть</button>
+</form></dialog>
+<script type="module" src="app.js?v=accounts4"></script>
 </body></html>
