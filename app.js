@@ -1,3 +1,12 @@
+import {label} from './time.js'
+function refresh(){
+  for(const time of document.querySelectorAll('article time')){
+    const at=time.dataset.at
+    time.textContent=label(at?Number(at):null,time.dataset.present==='true')
+  }
+}
+setInterval(refresh,1000)
+document.addEventListener('visibilitychange',refresh)
 const $ = s => document.querySelector(s)
 const msg = text => $('#msg').textContent = text
 function theme(dark) {
@@ -26,30 +35,74 @@ async function connect(){
     e.preventDefault()
     const [email,password]=form.querySelectorAll('input')
     try{ await A.signInWithEmailAndPassword(auth,email.value.trim(),password.value); form.reset() }
-    catch{msg('Войти не удалось. Проверьте почту, пароль и соединение.')}
+    catch(err){report(err)}
   }
   $('#logout').onclick=()=>A.signOut(auth)
-  const add=$('#add')
-  add.onclick=async()=>{
-    const name=prompt('Имя сотрудника')?.trim()
-    if(!name)return
-    if(name.length>80)return msg('Имя должно быть не длиннее 80 символов')
-    add.disabled=true
+  const add=$('#add'), dialog=$('dialog'), view=$('#view')
+  let locked=false, role=''
+  const report=err=>msg(({
+    'auth/network-request-failed':'Нет связи с Firebase. Проверьте подключение.',
+    'auth/too-many-requests':'Слишком много попыток. Попробуйте позже.',
+    'auth/invalid-credential':'Почта или пароль не подходят. Проверьте данные или восстановите пароль.',
+    'auth/user-disabled':'Учётная запись отключена.'
+  })[err.code]||'Ошибка входа ('+(err.code||'неизвестная ошибка')+')')
+  $('#reset').onclick=async e=>{
+    const mail=form.querySelector('input')
+    if(!mail.reportValidity())return
+    const button=e.currentTarget
+    button.disabled=true
     try{
-      await F.addDoc(F.collection(db,'people'),{name,position:Date.now(),present:false,version:0})
-    }catch{msg('Сотрудника добавить не удалось. Проверьте права доступа.')}
-    finally{add.disabled=false}
+      await A.sendPasswordResetEmail(auth,mail.value.trim())
+      msg('Если учётная запись существует, письмо со ссылкой придёт на почту. Проверьте также папку «Спам».')
+    }catch(err){report(err)}
+    finally{button.disabled=false}
   }
+  view.onclick=()=>{
+    locked=!locked
+    view.setAttribute('aria-pressed',String(locked))
+    add.hidden=locked||role!=='admin'
+    grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=locked||role==='viewer')
+  }
+  $('#cancel').onclick=()=>dialog.close()
+  function details(row){
+    const p=row?.data(), writable=role==='admin'&&!locked
+    $('#heading').textContent=p?'Карточка сотрудника':'Новый сотрудник'
+    $('#personName').value=p?.name||''
+    $('#note').value=p?.note||''
+    $('#note').hidden=!p
+    $('#personName').readOnly=$('#note').readOnly=$('#save').hidden=!writable
+    $('#stamp').textContent=p?label(p.changedAt?.toMillis(),p.present,Date.now(),true):''
+    $('#problem').textContent=''
+    $('#person').onsubmit=async e=>{
+      e.preventDefault()
+      if(!writable||role!=='admin'||locked)return
+      const name=$('#personName').value.trim(),note=$('#note').value.trim()
+      if(!name){$('#problem').textContent='Укажите имя';return}
+      $('#save').disabled=true
+      try{
+        if(!row)await F.addDoc(F.collection(db,'people'),{name,position:Date.now(),present:false,version:0})
+        else await F.runTransaction(db,async tx=>{
+          const current=(await tx.get(row.ref)).data()
+          if(current.version!==p.version)throw Error('conflict')
+          tx.update(row.ref,{name,note,version:p.version+1})
+        })
+        dialog.close()
+      }catch(err){$('#problem').textContent=err.message==='conflict'?'Карточка изменилась. Откройте её заново.':'Не удалось сохранить. Проверьте связь и права.'}
+      finally{$('#save').disabled=false}
+    }
+    dialog.showModal()
+  }
+  add.onclick=()=>details()
   let stop=()=>{}
   A.onAuthStateChanged(auth,user=>{
-    stop(); grid.replaceChildren(); msg(''); add.hidden=true
+    stop(); dialog.close(); view.hidden=true; grid.replaceChildren(); msg(''); add.hidden=true
     form.hidden=!!user; $('nav').hidden=!user
     grid.hidden=$('section').hidden=true
     if(!user)return
     const unsub=F.onSnapshot(F.doc(db,'members',user.uid),profile=>{
       stopPeople(); grid.replaceChildren()
-      const role=profile.data()?.role
-      add.hidden=role!=='admin'
+      dialog.close(); role=profile.data()?.role; view.hidden=role==='viewer'
+      add.hidden=locked||role!=='admin'
       if(!['admin','editor','viewer'].includes(role)){denied();return}
       stopPeople=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),snap=>{
         grid.hidden=$('section').hidden=false
@@ -58,12 +111,17 @@ async function connect(){
         for(const row of snap.docs){
           const p=row.data(), card=document.createElement('article')
           if(p.present)count++
-          card.innerHTML='<div><b></b><time></time><small></small></div><button role="switch"></button>'
+          card.innerHTML='<div><button class="details"><b></b><time></time><small></small></button></div><button role="switch"></button>'
           card.querySelector('b').textContent=p.name
-          card.querySelector('time').textContent=p.changedAt?clock.format(p.changedAt.toDate()):'Нет отметок'
+          const time=card.querySelector('time'), at=p.changedAt?.toMillis()
+          time.dataset.at=at??''
+          time.dataset.present=p.present
+          time.textContent=label(at,p.present)
+          time.title=label(at,p.present,Date.now(),true)
+          card.querySelector('.details').onclick=()=>details(row)
           card.querySelector('small').textContent=p.note||''
-          const toggle=card.querySelector('button')
-          toggle.disabled=role==='viewer'
+          const toggle=card.querySelector('[role=switch]')
+          toggle.disabled=locked||role==='viewer'
           toggle.setAttribute('aria-label',p.name+' на месте')
           toggle.setAttribute('aria-checked',String(!!p.present))
           toggle.onclick=async()=>{
@@ -75,7 +133,7 @@ async function connect(){
                 tx.update(row.ref,{present:!p.present,version:p.version+1,changedBy:user.uid,changedAt:F.serverTimestamp()})
               })
             }catch{msg('Отметка не сохранена. Проверьте соединение и актуальный статус.')}
-            finally{toggle.disabled=false}
+            finally{toggle.disabled=locked}
           }
           grid.append(card)
         }
@@ -85,7 +143,7 @@ async function connect(){
       },denied)
     },denied)
     let stopPeople=()=>{}
-    function denied(){stopPeople();grid.replaceChildren();add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    function denied(){stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople()}
   })
 }
