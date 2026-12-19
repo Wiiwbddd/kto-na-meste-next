@@ -267,3 +267,14 @@ body:has(#layoutDialog[open]){overflow:hidden}
 .apkRow{display:flex;align-items:center;gap:16px}
 .apkRow a{flex-shrink:0}
 @media(max-width:600px){.apkRow{display:block}.apkRow p{display:none}}
+
+#board article,main article{--tint:var(--defaultTint,#79869c);background:color-mix(in srgb,var(--tint) 15%,var(--panel));box-shadow:inset 0 3px var(--tint)}
+.dark #board article,.dark main article{background:color-mix(in srgb,var(--tint) 29%,var(--panel))}
+#board article.painted,main.arranged article.painted{--tint:var(--paint)}
+.colors,#swatches{display:flex;align-items:center;gap:6px}
+#layoutDialog #cellColor:before,#swatches button:before{content:'';display:block;width:15px;height:15px;border-radius:50%;background:var(--sample);margin-right:7px;flex-shrink:0}
+#layoutDialog #autoColor[aria-pressed=true]{color:var(--blue)}
+#layoutDialog #swatches{overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:5px;padding:8px 1.55vw;background:var(--panel);max-height:30dvh;flex:none}
+#layoutDialog #swatches button{width:100%;height:auto;min-height:34px;text-align:left;justify-content:flex-start;font-size:13px;padding:7px 10px}
+#swatches button[aria-pressed=true]{outline:2px solid var(--blue);outline-offset:-2px}
+@media(max-width:700px){#layoutDialog #swatches{grid-template-columns:1fr 1fr}.layoutBar .colors{order:-1}}

@@ -1,3 +1,4 @@
+import {palette} from './colors.js?v=palette1'
 const clamp=(v,min,max,d)=>Number.isInteger(v)?Math.min(max,Math.max(min,v)):d
 const compare=(a,b)=>a.y-b.y||a.x-b.x
 const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y
@@ -50,7 +51,7 @@ export function layout({F,db,grid,allowed}){
   const launch=$('layoutOpen'),save=$('layoutSave'),preview=$('layoutPreview'),undo=$('layoutUndo')
   let cards=new Map(),saved=null,revision=0,base=0,draft,history=[],selected,unsub=()=>{},busy=false,ready=false,previewing=false
   const ids=()=>Array.from(cards.keys())
-  const inputs={x:$('cellX'),y:$('cellY'),w:$('cellW'),h:$('cellH'),font:$('cellFont'),color:$('cellColor')}
+  const inputs={x:$('cellX'),y:$('cellY'),w:$('cellW'),h:$('cellH'),font:$('cellFont')}
   const refresh=()=>{launch.hidden=!allowed()||!ready||!cards.size}
   function apply(){
     refresh()
@@ -61,7 +62,7 @@ export function layout({F,db,grid,allowed}){
     for(const c of current.items){
       const el=cards.get(c.id)
       if(active)decorate(el,c)
-      else{el.removeAttribute('style');el.classList.remove('painted')}
+      else{el.removeAttribute('style');el.style.setProperty('--defaultTint',el.dataset.tint);el.classList.remove('painted')}
       grid.append(el)
     }
   }
@@ -105,6 +106,10 @@ export function layout({F,db,grid,allowed}){
     inputs.x.max=cols;inputs.y.max=Math.max(100,cards.size*3)+1
     inputs.w.max=Math.min(3,cols)
     for(const [k,input] of Object.entries(inputs))input.value=k==='color'?c.color||'#2786ef':c[k]+Number(k==='x'||k==='y')
+    const currentColor=c.color||cards.get(selected).dataset.tint
+    $('cellColor').style.setProperty('--sample',currentColor)
+    $('autoColor').setAttribute('aria-pressed',String(!c.color))
+    for(const sample of $('swatches').children)sample.setAttribute('aria-pressed',String(sample.dataset.color===currentColor))
     undo.disabled=!history.length||previewing
     dialog.classList.toggle('previewing',previewing)
     preview.textContent=previewing?'К редактированию':'Предпросмотр'
@@ -123,9 +128,22 @@ export function layout({F,db,grid,allowed}){
     modify({[k]:k==='color'?input.value:Number(input.value)-Number(k==='x'||k==='y')})
   }
   $('columns').onchange=e=>replace(arrange(draft.items.map(i=>i.id),{...draft,cols:Number(e.target.value)}))
-  $('autoColor').onclick=()=>modify({color:''})
+  function colors(open){
+    $('swatches').hidden=!open
+    $('cellColor').setAttribute('aria-expanded',String(open))
+  }
+  $('cellColor').onclick=()=>colors($('swatches').hidden)
+  for(const [name,color] of palette){
+    const sample=document.createElement('button')
+    sample.style.setProperty('--sample',color)
+    sample.dataset.color=color
+    sample.textContent=name;sample.title=name
+    sample.onclick=()=>{colors(false);modify({color})}
+    $('swatches').append(sample)
+  }
+  $('autoColor').onclick=()=>{colors(false);modify({color:''})}
   undo.onclick=()=>{if(history.length&&!busy){draft=history.pop();draw()}}
-  preview.onclick=()=>{previewing=!previewing;draw()}
+  preview.onclick=()=>{colors(false);previewing=!previewing;draw()}
   $('layoutCancel').onclick=()=>dialog.close()
   dialog.oncancel=e=>{if(busy)e.preventDefault()}
   dialog.onclose=()=>{board.replaceChildren();history=[];draft=null;$('chosen').textContent=''}
@@ -172,7 +190,7 @@ export function layout({F,db,grid,allowed}){
     const initial=compact?{cols:5,items:ids().map((id,n)=>({id,x:Math.floor(n/10),y:n%10}))}:{cols:5}
     draft=arrange(ids(),saved?.items?.length?saved:initial)
     selected=draft.items[0].id
-    dialog.showModal();draw()
+    colors(false);dialog.showModal();draw()
     board.parentElement.scrollTo(0,0)
   }
   save.onclick=async()=>{

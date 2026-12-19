@@ -1,4 +1,5 @@
-import {layout} from './layout.js?v=grid1'
+import {jobColor} from './colors.js?v=palette1'
+import {layout} from './layout.js?v=palette1'
 import {activity} from './activity.js?v=access1'
 import {stale} from './day.js'
 import {accounts} from './accounts.js?v=access1'
@@ -196,7 +197,10 @@ async function connect(){
           const job=card.querySelector('.job'),call=card.querySelector('.call'),by=card.querySelector('.by')
           job.textContent=[p.rank,p.extra].filter(Boolean).join(' · ')
           job.title=job.textContent
-          card.dataset.group=/руководител/i.test(p.extra)?'lead':/канцеляр|специалист/i.test(p.extra)?'office':/помощ/i.test(p.extra)?'support':/следоват/i.test(p.extra)||/лейтенант/i.test(p.rank)?'field':'other'
+          const [category,tint]=jobColor(p)
+          card.dataset.category=category
+          card.dataset.tint=tint
+          card.style.setProperty('--defaultTint',tint)
           if(p.phone){
             call.textContent=p.phone
             if(card.number.length>=5)call.href='tel:'+(p.phone.startsWith('+')?'+':'')+card.number

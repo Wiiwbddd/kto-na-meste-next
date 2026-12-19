@@ -62,7 +62,7 @@ dialog select{font:inherit;background:var(--bg);color:var(--ink);border:1px soli
 #login{gap:12px}
 nav{gap:5px}header{gap:1.8vw}
 @media(max-width:1150px){header{flex-wrap:wrap;height:auto;padding-block:10px}nav{width:100%;order:3}main{height:auto;grid-auto-rows:66px}}
-</style><link rel="stylesheet" href="pages.css?v=android2">
+</style><link rel="stylesheet" href="pages.css?v=palette1">
 <body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Кто на месте</strong>
 <nav aria-label="Разделы" hidden><a href="#dept">Отдел</a><a href="#info">Информация</a><a id="logs" hidden href="#logs">Логи</a><a id="admin" hidden href="#admin">Админ</a></nav>
 <aside><div class="group" role="group" aria-label="Оформление">
@@ -75,7 +75,7 @@ nav{gap:5px}header{gap:1.8vw}
 <input type="email" placeholder="Электронная почта" autocomplete="username" required>
 <input type="password" placeholder="Пароль" autocomplete="current-password" required>
 <button>Войти</button><button type="button" class="link" id="register">Регистрация по приглашению</button><button type="button" class="link" id="reset">Забыли пароль?</button>
-<a class="apkDownload" href="./KtoNaMeste-2.0.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.0</small></span></a></form>
+<a class="apkDownload" href="./KtoNaMeste-2.1.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.1</small></span></a></form>
 <p id="msg" role="status">Подключение…</p>
 <div hidden class="page" id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2></div>
 <p>Время по Москве</p><div id="entries"></div><button class="link" id="moreLogs" hidden>Показать ещё</button></div>
@@ -136,7 +136,7 @@ nav{gap:5px}header{gap:1.8vw}
 <dialog id="settingsBox" aria-labelledby="prefTitle">
 <div class="top"><h2 id="prefTitle">Настройки</h2><button class="link" id="settingsClose">Закрыть</button></div>
 <div class="delivery"><div><h3>На этом устройстве</h3><p id="alertState" role="status"></p></div><button class="primary" id="device">Включить на устройстве</button></div>
-<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.0.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.0 · Android 8+</small></span></a><p>В приложении есть отметки и фоновые уведомления. После установки войдите и включите их во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
+<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.1.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.1 · Android 8+</small></span></a><p>В приложении есть отметки и фоновые уведомления. После установки войдите и включите их во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
 <div class="prefActions"><h3>Сотрудники <span id="prefCount"></span></h3><button id="allOn">Включить всех</button><button id="allOff">Снять все</button></div>
 <input type="search" id="prefSearch" placeholder="Поиск по имени" aria-label="Поиск сотрудников для уведомлений">
 <div class="prefHead"><span>Сотрудник</span><span>Приход</span><span>Уход</span></div><div id="prefs"></div>
@@ -156,9 +156,9 @@ nav{gap:5px}header{gap:1.8vw}
 <label>Ширина <input type="number" id="cellW" min="1" max="3"></label>
 <label>Высота <input type="number" id="cellH" min="1" max="3"></label>
 <label>Шрифт <input type="number" id="cellFont" min="12" max="24"></label>
-<label>Цвет <input type="color" id="cellColor"></label><button id="autoColor">Автоцвет</button>
+<div class="colors"><button id="cellColor" aria-expanded="false" aria-controls="swatches">Цвет</button><button id="autoColor">По должности</button></div>
 </div>
-<div class="layoutHint">Перетащите карточку на другую для обмена или в пустую ячейку. Можно выбрать карточку и указать ряд и столбец. Размеры заданы в ячейках.</div>
+<div id="swatches" hidden role="group" aria-label="Цвет карточки"></div><div class="layoutHint">Перетащите карточку на другую для обмена или в пустую ячейку. Можно выбрать карточку и указать ряд и столбец. Размеры заданы в ячейках.</div>
 <div id="layoutMessage" role="status"></div><div class="boardScroll"><div id="board"></div></div></dialog>
-<script type="module" src="app.js?v=access1"></script>
+<script type="module" src="app.js?v=palette1"></script>
 </body></html>
