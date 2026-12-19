@@ -1,7 +1,8 @@
+import {layout} from './layout.js?v=grid1'
 import {activity} from './activity.js?v=cards2'
 import {stale} from './day.js'
 import {accounts} from './accounts.js?v=8'
-import {pages} from './pages.js?v=9'
+import {pages} from './pages.js?v=grid1'
 import {mark} from './mark.js?v=morning1'
 import {label} from './time.js?v=morning1'
 function refresh(){
@@ -48,6 +49,7 @@ async function connect(){
       if(!card.hidden)shown++
     }
     $('#noMatch').hidden=!!shown||!grid.childElementCount
+    grid.classList.toggle('filtered',!!q||mode!=='all')
     grid.hidden=!shown
     grid.classList.toggle('expanded',!compact)
     density.textContent=compact?'Подробные карточки':'Компактные карточки'
@@ -72,6 +74,8 @@ async function connect(){
   const add=$('#add'), dialog=$('#card'), view=$('#view')
   const permissions=accounts({A,F,auth,db,msg})
   let locked=false, role='',canLog=false,canNote=false
+  const editor=layout({F,db,grid,allowed:()=>role==='admin'&&!locked})
+  $('#deptPage').addEventListener('leave',()=>$('#layoutDialog').close())
   const report=err=>msg(({
     'auth/network-request-failed':'Нет связи с Firebase. Проверьте подключение.',
     'auth/too-many-requests':'Слишком много попыток. Попробуйте позже.',
@@ -90,7 +94,7 @@ async function connect(){
     finally{button.disabled=false}
   }
   view.onclick=()=>{
-    locked=!locked;ui.refresh()
+    locked=!locked;ui.refresh();editor.refresh()
     view.setAttribute('aria-pressed',String(locked))
     logs.hidden=!canLog; add.hidden=locked||role!=='admin'
     grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=locked||role==='viewer')
@@ -161,7 +165,7 @@ async function connect(){
   })
   let stop=()=>{}
   A.onAuthStateChanged(auth,async user=>{
-    daily.clear(); ui.reset(user); permissions()
+    editor.stop();daily.clear(); ui.reset(user); permissions()
     stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg(''); add.hidden=true
     mode="all";search.value="";authors.clear()
     form.hidden=!!user
@@ -194,7 +198,7 @@ async function connect(){
       canNote=role==='editor'&&m.notes===true
       view.hidden=role==='viewer'
       logs.hidden=!canLog; add.hidden=locked||role!=='admin'
-      ui.start(m);daily.start(m)
+      ui.start(m);daily.start(m);editor.start()
       stopPeople=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),{includeMetadataChanges:true},snap=>{
         grid.hidden=$('section').hidden=false
         grid.replaceChildren()
@@ -205,6 +209,7 @@ async function connect(){
           const p=row.data(), card=document.createElement('article')
           if(p.present)count++
           card.innerHTML='<div><button class="details"><b></b><span class="job"></span></button><a class="call"></a><button class="when"><span class="by"></span><time></time></button></div><button role="switch"></button><button class="memo"></button>'
+          card.dataset.key=row.id
           card.dataset.present=String(p.present)
           card.lookup=fold([p.name,p.fullName,p.rank,p.extra,p.phone].join(' '))
           card.number=(p.phone||'').replace(/\D/g,'')
@@ -258,14 +263,14 @@ async function connect(){
           grid.append(card)
         }
         $('#tools').hidden=!active.length
-        updateAuthors();filter()
+        updateAuthors();editor.render();filter()
         $('#here').textContent='На месте '+count+' из '+active.length
         $('#away').textContent='Ушли '+(active.length-count)
         msg(''); $('#empty').hidden=!!active.length
       },denied)
     },denied)
     let stopPeople=()=>{},stopAuthors=()=>{}
-    function denied(){stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    function denied(){editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=add.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople();stopAuthors()}
   })
 }

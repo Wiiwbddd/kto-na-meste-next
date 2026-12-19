@@ -69,24 +69,38 @@ export function pages({A,F,auth,db,locked}){
     if(route!=='info')return
     $('#newRecord').hidden=archived||!canEdit()||(group==='people'&&member.role!=='admin')
     $('#archive').setAttribute('aria-pressed',String(archived))
-    for(const b of document.querySelectorAll('[data-group]'))b.setAttribute('aria-pressed',String(group===b.dataset.group))
+    for(const b of document.querySelectorAll('#groups [data-group]'))b.setAttribute('aria-pressed',String(group===b.dataset.group))
     list.replaceChildren()
     const rows=(group==='people'?people:others.filter(r=>r.data().group===group))
       .filter(r=>!!r.data().archived===archived&&matches(r.data(),search.value))
       .sort((a,b)=>a.data().name.localeCompare(b.data().name,'ru'))
-    for(const r of rows){
-      const p=r.data(),b=node('button'), title=node('div'),avatar=node('span',p.name[0].toUpperCase())
-      avatar.className='avatar'
-      title.append(node('b',p.name),node('small',[p.fullName,p.rank].filter(Boolean).join(' · ')))
-      const extra=group==='north'?[p.third?'На 3':'',p.fourth?'На 4':'',p.reason]:group==='drivers'?[p.car,p.plate,p.assigned]:[p.note]
-      b.append(avatar,title,node('div',p.phone),node('div',extra.filter(Boolean).join(' · ')),node('span','›'))
-      b.onclick=()=>open(r)
-      list.append(b)
+    const columns=Object.entries(fieldsFor[group])
+    const table=node('table'),head=table.createTHead().insertRow(),body=table.createTBody()
+    table.setAttribute('aria-label',groups[group]+(archived?' · Архив':''))
+    for(const [key,title] of columns){
+      const th=node('th',key==='extra'&&group==='people'?'Должность и доп. информация':title)
+      th.scope='col';head.append(th)
     }
+    for(const r of rows){
+      const p=r.data(),tr=body.insertRow()
+      tr.onclick=e=>{if(!e.target.closest('a'))open(r)}
+      for(const [key] of columns){
+        const td=tr.insertCell(),v=p[key]
+        if(key==='name')td.append(node('button',v))
+        else if(key==='phone'&&v&&v.replace(/\D/g,'').length>=5){
+          const a=node('a',v)
+          a.href='tel:'+(v.startsWith('+')?'+':'')+v.replace(/\D/g,'')
+          td.append(a)
+        }else if(key==='third'||key==='fourth')td.textContent=v?'Да':'Нет'
+        else if(v)td.textContent=v
+        else td.append(node('span','—'))
+      }
+    }
+    if(rows.length)list.append(table)
     if(!rows.length)list.append(node('p',group!=='people'&&loading?'Загрузка…':group!=='people'&&failed?'Не удалось загрузить справочник':search.value?'Ничего не найдено':archived?'Архив пуст':'В справочнике пока нет записей'))
   }
   search.oninput=render
-  for(const b of document.querySelectorAll('[data-group]'))b.onclick=()=>{group=b.dataset.group;search.value='';archived=false;render()}
+  for(const b of document.querySelectorAll('#groups [data-group]'))b.onclick=()=>{group=b.dataset.group;search.value='';archived=false;render()}
   $('#archive').onclick=()=>{archived=!archived;render()}
   $('#newRecord').onclick=()=>open()
   $('#recordCancel').onclick=()=>modal.close()
