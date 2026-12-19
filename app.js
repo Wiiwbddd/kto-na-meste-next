@@ -1,5 +1,5 @@
 import {accounts} from './accounts.js?v=8'
-import {pages} from './pages.js?v=8'
+import {pages} from './pages.js?v=9'
 import {mark} from './mark.js'
 import {label} from './time.js'
 function refresh(){
@@ -89,7 +89,7 @@ async function connect(){
         else await F.runTransaction(db,async tx=>{
           const current=(await tx.get(row.ref)).data()
           if(current.version!==p.version)throw Error('conflict')
-          tx.update(row.ref,{...(role==='admin'?{name}:{}),note,version:p.version+1})
+          if(name!==current.name||note!==(current.note||''))tx.update(row.ref,{...(role==='admin'?{name}:{}),note,version:p.version+1})
         })
         dialog.close()
       }catch(err){$('#problem').textContent=err.message==='conflict'?'Карточка изменилась. Откройте её заново.':'Не удалось сохранить. Проверьте связь и права.'}

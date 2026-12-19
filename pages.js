@@ -114,7 +114,7 @@ export function pages({A,F,auth,db,locked}){
         if(row)await F.runTransaction(db,async tx=>{
           const current=(await tx.get(row.ref)).data()
           if(!current||current.version!==p.version)throw Error('conflict')
-          tx.update(row.ref,{...data,version:p.version+1})
+          if(Object.keys(data).some(k=>data[k]!==current[k]))tx.update(row.ref,{...data,version:p.version+1})
         })
         else await F.addDoc(F.collection(db,staff?'people':'contacts'),{...data,version:0,...(staff?{position:Date.now(),present:false}:{group})})
         modal.close()
@@ -135,6 +135,10 @@ export function pages({A,F,auth,db,locked}){
     }
     modal.showModal()
   }
+  function refresh(){
+    $('#empty p').textContent=member?.role==='admin'&&!locked()?'Нажмите «+ Сотрудник», чтобы добавить первую карточку.':'Здесь появятся карточки сотрудников отдела.'
+    render()
+  }
   return {
     reset(user){
       member=null;leave();people=[];search.value='';group='people';archived=false
@@ -142,10 +146,10 @@ export function pages({A,F,auth,db,locked}){
     },
     start(m){
       leave();member=m;$('nav').hidden=false
-      $('#empty p').textContent=m.role==='admin'?'Нажмите «+ Сотрудник», чтобы добавить первую карточку.':'Здесь появятся карточки сотрудников отдела.'
+      refresh()
       navigate()
     },
     rows(rows){people=rows;render()},
-    refresh:render
+    refresh
   }
 }
