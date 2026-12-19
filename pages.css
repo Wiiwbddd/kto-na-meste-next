@@ -259,3 +259,11 @@ body:has(#layoutDialog[open]){overflow:hidden}
  #editUser{padding:16px}
  .sessionActions{flex-wrap:wrap}
 }
+
+.apkDownload{display:flex;align-items:center;justify-content:center;gap:12px;background:var(--control);border-radius:14px;padding:12px 16px;color:var(--blue);font-size:15px;font-weight:600;line-height:1.35;text-decoration:none}
+.apkDownload svg{width:24px;height:24px;flex-shrink:0}
+.apkDownload:hover{background:#087aff24}
+.apkDownload small{margin-top:3px;font-size:12px;font-weight:400}
+.apkRow{display:flex;align-items:center;gap:16px}
+.apkRow a{flex-shrink:0}
+@media(max-width:600px){.apkRow{display:block}.apkRow p{display:none}}
