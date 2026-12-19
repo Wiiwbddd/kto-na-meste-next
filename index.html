@@ -36,21 +36,29 @@ article .details{width:100%;height:auto;text-align:left;display:block;padding:0}
 #msg:not(:empty){max-width:440px;margin:18px auto;padding:0 12px}
 #view[aria-pressed=true]{color:var(--blue)}
 @media(max-width:600px){nav{gap:2px}nav button{font-size:12px}nav span{display:none}header strong{font-size:15px}}
+#history{width:min(94vw,630px);padding:22px;max-height:80dvh}
+#history h2{margin:0}#history button{width:auto}#history .top{display:flex;align-items:center;justify-content:space-between}
+#history p{color:var(--muted)}#entries div{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#entries small{font-size:13px}#msg:not(:empty){position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel);padding:14px 20px;box-shadow:0 3px 20px #0001;border-radius:16px;width:max-content;max-width:90%;pointer-events:none}
+main:empty+#login+#msg{position:static;transform:none;margin:12vh auto}
+@media(min-width:1051px){header{gap:2vw}nav{gap:8px}}
 </style>
 <body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Kto na meste</strong>
-<nav hidden><span>Отдел</span><button id="add" hidden>+ Сотрудник</button><button id="view" hidden aria-pressed="false">Только просмотр</button><button id="logout">Выйти</button></nav>
+<nav hidden><span>Отдел</span><button id="logs" hidden>Логи</button><button id="add" hidden>+ Сотрудник</button><button id="view" hidden aria-pressed="false">Только просмотр</button><button id="logout">Выйти</button></nav>
 <aside><div class="group" role="group" aria-label="Оформление">
 <button id="light" title="Светлая тема" aria-label="Светлая тема"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
 <button id="dark" title="Тёмная тема" aria-label="Тёмная тема"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg></button></div>
 <button id="full" title="Полный экран" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button></aside></header>
 <section hidden><h1>Отдел</h1><span id="here"></span><span id="away"></span><time></time></section><main hidden></main>
 
-<form hidden><h1>Вход в отдел</h1>
+<form id="login" hidden><h1>Вход в отдел</h1>
 <input type="email" placeholder="Электронная почта" autocomplete="username" required>
 <input type="password" placeholder="Пароль" autocomplete="current-password" required>
 <button>Войти</button><button type="button" class="link" id="reset">Забыли пароль?</button></form>
 <p id="msg" role="status">Подключение…</p>
-<dialog aria-labelledby="heading"><form id="person">
+<dialog id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2><button class="link" id="closeLog">Закрыть</button></div>
+<p>Последние 100 действий · Время по Москве</p><div id="entries"></div></dialog>
+<dialog id="card" aria-labelledby="heading"><form id="person">
 <h2 id="heading"></h2>
 <input id="personName" aria-label="Имя сотрудника" placeholder="Имя сотрудника" maxlength="80" required>
 <p id="stamp"></p>
@@ -58,5 +66,5 @@ article .details{width:100%;height:auto;text-align:left;display:block;padding:0}
 <p id="problem" role="alert"></p>
 <button id="save">Сохранить</button><button type="button" class="link" id="cancel">Закрыть</button>
 </form></dialog>
-<script type="module" src="app.js?v=5ef247d"></script>
+<script type="module" src="app.js?v=events2"></script>
 </body></html>
