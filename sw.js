@@ -1,6 +1,6 @@
-const cacheName='kto-next-android26'
-const files=['./ops.js?v=ops1','./backup.js?v=ops1','./index.html','./firebase.json','./icon.svg','./manifest.webmanifest','./pages.css?v=palette2',
-  './app.js?v=ops1','./activity.js?v=ops1','./offline.js?v=ops1','./day.js',
+const cacheName='kto-next-android26-ops2'
+const files=['./ops.js?v=ops2','./backup.js?v=ops2','./index.html','./firebase.json','./icon.svg','./manifest.webmanifest','./pages.css?v=palette2',
+  './app.js?v=ops2','./activity.js?v=ops1','./offline.js?v=ops1','./day.js',
   './colors.js?v=palette1','./layout.js?v=ops1','./accounts.js?v=ops1',
   './pages.js?v=ops1','./mark.js?v=morning1','./time.js?v=morning1',
   ...['app','auth','firestore'].map(n=>'https://www.gstatic.com/firebasejs/10.12.2/firebase-'+n+'.js')]

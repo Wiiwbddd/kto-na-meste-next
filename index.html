@@ -119,11 +119,10 @@ article.pending .by:after{content:" · В очереди"}
 <div hidden class="page" id="panel" aria-labelledby="adminTitle">
 <div class="top"><h2 id="adminTitle">Администрирование</h2><button class="link" id="importOpen" hidden>Импорт сотрудников</button></div>
 <div role="alert" id="adminError"></div>
-<details class="sheet opsbox"><summary>Расход Firebase</summary>
-<p id="sessionUsage"></p><p>Оценка вкладки не учитывает другие устройства, проверки правил и часть повторных чтений. Лимиты проекта на сутки — 50 000 чтений, 20 000 записей, 20 000 удалений. Сброс около полуночи по тихоокеанскому времени.</p>
-<a target="_blank" rel="noopener" href="https://console.firebase.google.com/project/kto-na-meste-next/firestore/databases/-default-/usage/prev-24h">Открыть фактический расход проекта в Firebase ↗</a>
-<p>Введите показания за квотные сутки для оценки. Последние 24 часа могут включать части двух суток.</p>
-<div id="showQuota" class="operations"><label>Чтения <input type="number" min="0" placeholder="0" id="projectReads"></label><label>Записи <input type="number" min="0" placeholder="0" id="projectWrites"></label><strong id="quotaResult"></strong></div></details>
+<div class="sheet opsbox">
+<a target="_blank" rel="noopener" href="https://console.firebase.google.com/project/kto-na-meste-next/firestore/databases/-default-/usage/prev-24h"><strong>Расход Firestore за последние 24 часа ↗</strong></a>
+<p>Firebase показывает чтения, записи и удаления по всему проекту. Последние 24 часа могут захватывать две суточные квоты. Для просмотра нужен доступ к проекту Firebase.</p>
+</div>
 <details hidden id="vault" class="sheet opsbox"><summary>Резервные копии · Только владелец</summary>
 <p>Отдел, включая архив, «Северяне», «Водители» и раскладка. Семь дневных слотов в Firebase и одна ручная копия. Автосохранение при открытом сайте владельца раз в день по Москве. Для отдельной копии скачайте файл.</p>
 <div class="operations"><select id="slots" aria-label="Сохранённые копии"></select><button class="primary" id="newBackup">Создать копию</button><button id="checkBackup">Сравнить с текущими</button></div>
@@ -195,5 +194,5 @@ article.pending .by:after{content:" · В очереди"}
 </div>
 <div id="swatches" hidden role="group" aria-label="Цвет карточки"></div><div class="layoutHint">Перетащите карточку на другую для обмена или в пустую ячейку. Можно выбрать карточку и указать ряд и столбец. Размеры заданы в ячейках.</div>
 <div id="layoutMessage" role="status"></div><div class="boardScroll"><div id="board"></div></div></dialog>
-<script type="module" src="app.js?v=ops1"></script>
+<script type="module" src="app.js?v=ops2"></script>
 </body></html>

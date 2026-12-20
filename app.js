@@ -1,5 +1,5 @@
-import {monitor,journal} from './ops.js?v=ops1'
-import {vault} from './backup.js?v=ops1'
+import {withAudit,journal} from './ops.js?v=ops2'
+import {vault} from './backup.js?v=ops2'
 import {jobColor} from './colors.js?v=palette1'
 import {layout} from './layout.js?v=ops1'
 import {activity} from './activity.js?v=ops1'
@@ -39,7 +39,7 @@ async function connect(){
   const config=await cfg.json()
   const sdk=name=>import('https://www.gstatic.com/firebasejs/10.12.2/firebase-'+name+'.js')
   const [core,A,S]=await Promise.all(['app','auth','firestore'].map(sdk))
-  const app=core.initializeApp(config), auth=A.getAuth(app), F=monitor(S,auth), db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})
+  const app=core.initializeApp(config), auth=A.getAuth(app), F=withAudit(S,auth), db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})
   const form=$('form'), grid=$('main')
   let mode='all',compact=localStorage.getItem('compact')==='yes'
   const search=$('#findStaff'),density=$('#density')

@@ -189,12 +189,6 @@ export function vault({F,db,auth,project,clock}){
     if(active())await inspect(data)
   })
   $('vault').ontoggle=()=>{if($('vault').open&&active())list().catch(()=>tell('Не удалось загрузить список'))}
-  $('showQuota').oninput=()=>{
-    const read=Number($('projectReads').value),write=Number($('projectWrites').value)
-    const pct=Math.max(read/50000,write/20000)*100
-    $('quotaResult').textContent='Чтения '+(read/500).toFixed(1)+'% · Записи '+(write/200).toFixed(1)+'%'+(pct>=90?' · Почти исчерпано':pct>=70?' · Высокая нагрузка':'')
-    $('quotaResult').style.color=pct>=70?'var(--red)':''
-  }
   function auto(){if(active()&&document.visibilityState==='visible')backup(false)}
   window.addEventListener('online',auto);document.addEventListener('visibilitychange',auto)
   return m=>{

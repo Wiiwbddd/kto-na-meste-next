@@ -13,42 +13,10 @@ export function range(from,to){
   if(!(end>start))throw Error('Проверьте даты')
   return {start,end}
 }
-export function monitor(S,auth){
-  let member={},reads=0,writes=0
-  const paint=()=>{
-    $('sessionUsage').textContent='Эта вкладка с момента открытия · получено документов ≈ '+reads+' · подтверждено записей '+writes
-  }
-  function count(s){
-    if(!s.metadata?.fromCache&&!s.metadata?.hasPendingWrites){
-      reads+=s.docChanges?s.docChanges().length:1;paint()
-    }
-    return s
-  }
-  function writer(tx,n){
-    return {get:async r=>{reads++;paint();return tx.get(r)},
-      set(...args){n.value++;tx.set(...args)},update(...args){n.value++;tx.update(...args)}}
-  }
-  const done=async (promise,n)=>{
-    const result=await promise;writes+=n.value;paint();return result
-  }
+export function withAudit(S,auth){
+  let member={}
   const F={...S,
-    profile(m){member=m||{};paint()},
-    onSnapshot(ref,...args){
-      const i=typeof args[0]==='function'?0:1,fn=args[i]
-      args[i]=s=>fn(count(s))
-      return S.onSnapshot(ref,...args)
-    },
-    getDocFromServer:async r=>count(await S.getDocFromServer(r)),
-    getDocsFromServer:async r=>count(await S.getDocsFromServer(r)),
-    setDoc:(...args)=>done(S.setDoc(...args),{value:1}),
-    runTransaction(db,fn){
-      const n={value:0}
-      return done(S.runTransaction(db,tx=>{n.value=0;return fn(writer(tx,n))}),n)
-    },
-    writeBatch(db){
-      const b=S.writeBatch(db),n={value:0}
-      return {...writer(b,n),commit:()=>done(b.commit(),n)}
-    },
+    profile(m){member=m||{}},
     audit(tx,ref,action,name){
       if(member.role!=='admin')return
       tx.set(S.doc(S.collection(ref.firestore,'audit')),{action,name:String(name||'').slice(0,100),
