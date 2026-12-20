@@ -1,4 +1,4 @@
-const cacheName='kto-next-android26-reads1'
+const cacheName='kto-next-android27-reads1'
 const files=['./ops.js?v=reads1','./backup.js?v=reads1','./index.html','./firebase.json','./icon.svg','./manifest.webmanifest','./pages.css?v=palette2',
   './app.js?v=reads1','./activity.js?v=reads1','./offline.js?v=reads1','./day.js',
   './colors.js?v=palette1','./layout.js?v=ops1','./accounts.js?v=reads1',
