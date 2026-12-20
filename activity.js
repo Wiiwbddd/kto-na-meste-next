@@ -19,11 +19,95 @@ export function plan(raw,known,profiles=new Map()){
   if(names.length>200)throw Error('За один раз можно добавить до 200 человек.')
   return {names,duplicates}
 }
+// All clients can finish the reset. A successful first transaction earns a
+// head start, but the next device takes over if confirmed progress stops.
+export function morning({run,status}){
+  let rows=[],timer,busy=false,active=true,leader=false,deadline=0,retryAt=0,misses=0
+  const completed=new Map(),seen=new Map(),inFlight=new Set()
+  const confirmed=r=>!r.metadata.fromCache&&!r.metadata.hasPendingWrites
+  const todo=()=>rows.filter(r=>confirmed(r)&&stale(r.data())&&completed.get(r.id)!==r.data().version)
+  function defer(){
+    leader=false
+    deadline=Date.now()+6000+Math.floor(Math.random()*6000)
+  }
+  async function batch(){
+    if(!active||!navigator.onLine||Date.now()<deadline)return
+    const part=todo().slice(0,leader?4:1)
+    if(!part.length)return
+    misses=0
+    const now=Date.now()
+    const results=await Promise.all(part.map(async r=>{
+      inFlight.add(r.id)
+      try{
+        const changed=await run(r.ref,now)
+        // The listener can lag behind a commit or a transaction that saw
+        // another device's newer version. Never reread that same version.
+        completed.set(r.id,r.data().version)
+        return changed
+      }catch{
+        retryAt=Date.now()+30000+Math.floor(Math.random()*10000)
+        return false
+      }finally{inFlight.delete(r.id)}
+    }))
+    if(!active)return
+    if(!results.some(Boolean))defer()
+    else if(deadline<=now){leader=true;deadline=Date.now()+300}
+  }
+  async function attempt(){
+    busy=true
+    try{
+      // Do not queue suspended tabs behind each other or the offline outbox.
+      // A stalled lock holder cannot block recovery indefinitely.
+      if(navigator.locks&&misses<2){
+        let entered=false
+        try{
+          await navigator.locks.request('dept.morning.'+cutoff(),{ifAvailable:true},lock=>{
+            entered=true
+            if(lock)return batch()
+            misses++;defer()
+          })
+        }catch{if(!entered)await batch()}
+      }else await batch()
+    }finally{
+      busy=false
+      if(active)sweep()
+    }
+  }
+  function sweep(){
+    clearTimeout(timer)
+    if(!active||busy)return
+    const now=Date.now(),waiting=navigator.onLine&&todo().length>0
+    status(waiting?'Синхронизация утреннего сброса…':'')
+    if(!waiting){
+      leader=false;deadline=0;misses=0
+      timer=setTimeout(sweep,Math.max(300,Math.min(60000,cutoff(now)+86400000-now+100)))
+      return
+    }
+    if(!deadline)deadline=now+500+Math.floor(Math.random()*7500)
+    const delay=Math.max(deadline,retryAt)-now
+    if(delay>0)timer=setTimeout(sweep,delay)
+    else return attempt()
+  }
+  return {sweep,stop(){active=false;clearTimeout(timer)},update(docs){
+    rows=docs
+    for(const r of rows){
+      if(!confirmed(r))continue
+      const p=r.data()
+      if(seen.has(r.id)&&seen.get(r.id)!==p.eventId&&p.changedBy==='system'&&
+         p.resetAt?.toMillis()===cutoff()&&!inFlight.has(r.id)&&!completed.has(r.id)){
+        misses=0;defer()
+      }
+      seen.set(r.id,p.eventId)
+      if(completed.get(r.id)!==p.version)completed.delete(r.id)
+    }
+    sweep()
+  }}
+}
 export function activity({db,F,auth}){
   let uid='',rows=[],choices={},unsub=()=>{},generation=0,from=0,loaded=false
-  const previous=new Map(),pending=new Map(),running=new Set()
+  const previous=new Map(),pending=new Map()
   const modal=$('#settingsBox'),list=$('#prefs'),device=$('#device'),state=$('#alertState')
-  let noticeTimer,resetTimer,retryAt=0
+  let noticeTimer,resetter
   function enabled(){
     return 'Notification' in window&&Notification.permission==='granted'&&localStorage.getItem(deviceKey+uid)==='yes'
   }
@@ -129,32 +213,7 @@ export function activity({db,F,auth}){
     },Math.max(1,p.changedAt.toMillis()+10500-Date.now()))
     pending.set(row.id,timer)
   }
-  let deadline=0
-  async function sweep(){
-    clearTimeout(resetTimer)
-    if(!uid)return
-    const now=Date.now(),gen=generation
-    const todo=rows.filter(r=>!r.metadata.fromCache&&!r.metadata.hasPendingWrites&&stale(r.data(),now)&&!running.has(r.id))
-    if(navigator.onLine&&now>=retryAt&&todo.length){
-      // Stagger reset attempts across connected devices and bound parallel transactions.
-      if(!deadline)deadline=now+Math.floor(Math.random()*3500)
-      if(now<deadline){resetTimer=setTimeout(sweep,deadline-now);return}
-      const batch=todo.slice(0,Math.max(0,4-running.size))
-      if(!batch.length)return
-      for(const row of batch)running.add(row.id)
-      await Promise.all(batch.map(async row=>{
-        try{await reset(F,db,row.ref,now)}
-        catch{retryAt=Date.now()+30000}
-        finally{running.delete(row.id)}
-      }))
-      if(gen!==generation)return
-    }
-    const waiting=rows.some(r=>stale(r.data()))
-    if(!waiting)deadline=0
-    $('#syncStatus').textContent=navigator.onLine&&todo.length?'Синхронизация утреннего сброса…':''
-    clearTimeout(resetTimer)
-    resetTimer=setTimeout(sweep,Math.max(300,Math.min(waiting&&navigator.onLine&&now>=retryAt?800:60000,cutoff()+86400000-Date.now()+100)))
-  }
+  const sweep=()=>resetter?.sweep()
   for(const ev of ['online','offline','pageshow','focus'])window.addEventListener(ev,sweep)
   document.addEventListener('visibilitychange',sweep)
   const importer=$('#importBox'),raw=$('#names'),result=$('#importResult')
@@ -190,8 +249,8 @@ export function activity({db,F,auth}){
     finally{button.disabled=false}
   }
   function clear(){
-    deadline=retryAt=0;generation++;uid='';rows=[];choices={};loaded=false;unsub();modal.close();importer.close()
-    previous.clear();pending.forEach(t=>clearTimeout(t));pending.clear();clearTimeout(resetTimer)
+    resetter?.stop();resetter=null;generation++;uid='';rows=[];choices={};loaded=false;unsub();modal.close();importer.close()
+    previous.clear();pending.forEach(t=>clearTimeout(t));pending.clear()
     $('#syncStatus').textContent=$('#toast').textContent='';list.replaceChildren()
     $('#settings').hidden=$('#importOpen').hidden=true
   }
@@ -201,6 +260,7 @@ export function activity({db,F,auth}){
   }
   return {clear,profile,start(m){
     clear();uid=auth.currentUser.uid;from=Date.now()
+    resetter=morning({run:(ref,now)=>reset(F,db,ref,now),status:s=>$('#syncStatus').textContent=s})
     $('#settings').hidden=false;
     const url=new URL(location.href)
     if(url.searchParams.get('settings')==='1'){
@@ -221,6 +281,6 @@ export function activity({db,F,auth}){
       previous.set(row.id,p.eventId)
     }
     if(modal.open)render()
-    sweep()
+    resetter?.update(docs)
   }}
 }

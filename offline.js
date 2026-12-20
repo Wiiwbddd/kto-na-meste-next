@@ -55,7 +55,7 @@ export function outbox({F,db,user,auth,paint,role,clock}){
     })
   }
   function later(){
-    clearTimeout(retry);retry=setTimeout(drain,delay);delay=Math.min(60000,delay*2)
+    clearTimeout(retry);retry=setTimeout(()=>{retry=null;drain()},delay);delay=Math.min(60000,delay*2)
   }
   async function run(){
     if(!current()||!online()||!all().length)return
@@ -84,7 +84,7 @@ export function outbox({F,db,user,auth,paint,role,clock}){
     }
   }
   async function drain(){
-    if(busy||!current()||!online()||!all().length)return
+    if(busy||retry!=null||!current()||!online()||!all().length)return
     busy=true
     try{if(navigator.locks)await navigator.locks.request(prefix,run);else await run()}
     catch{if(current())later()}
@@ -92,6 +92,7 @@ export function outbox({F,db,user,auth,paint,role,clock}){
   }
   function change(ev){
     if(ev.type==='storage'&&!ev.key?.startsWith(prefix))return
+    if(ev.type==='online'){clearTimeout(retry);retry=null}
     draw();drain()
   }
   const timer=setInterval(()=>{if(day!==cutoff()){day=cutoff();draw();drain()}},1000)
