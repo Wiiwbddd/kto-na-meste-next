@@ -98,6 +98,10 @@ export function outbox({F,db,user,auth,paint,role,clock}){
   const events=['storage','online','offline','pageshow']
   events.forEach(name=>window.addEventListener(name,change))
   return {
+    setRole(next){
+      role=next
+      draw()
+    },
     snapshot(snap){
       connected=!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites
       if(connected)localStorage.setItem(sync,String(Date.now()))

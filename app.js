@@ -1,11 +1,11 @@
-import {withAudit,journal} from './ops.js?v=ops2'
-import {vault} from './backup.js?v=ops2'
+import {withAudit,journal} from './ops.js?v=reads1'
+import {vault} from './backup.js?v=reads1'
 import {jobColor} from './colors.js?v=palette1'
 import {layout} from './layout.js?v=ops1'
-import {activity} from './activity.js?v=ops1'
-import {outbox,project} from './offline.js?v=ops1'
+import {activity} from './activity.js?v=reads1'
+import {outbox,project} from './offline.js?v=reads1'
 import {stale} from './day.js'
-import {accounts} from './accounts.js?v=ops1'
+import {accounts} from './accounts.js?v=reads1'
 import {pages} from './pages.js?v=ops1'
 import {mark} from './mark.js?v=morning1'
 import {label} from './time.js?v=morning1'
@@ -118,7 +118,8 @@ async function connect(){
   }
   dialog.onclose=()=>{$('#summaryFields').replaceChildren();$('#heading').textContent='';$('#toDirectory').onclick=null}
   const logs=$('#logs'),logbook=journal({F,db,auth,authors,clock}),closeLog=logbook.close
-  const backups=vault({F,db,auth,project:config.projectId,clock})
+  const peopleQuery=F.query(F.collection(db,'people'),F.orderBy('position'))
+  const backups=vault({F,db,auth,project:config.projectId,clock,peopleQuery})
   function session(m){F.profile(m);backups(m);logbook.profile(m)}
   let stop=()=>{}
   A.onAuthStateChanged(auth,async user=>{
@@ -135,7 +136,8 @@ async function connect(){
       token={claims:{auth_time:saved.at}}
     }
     if(auth.currentUser!==user)return
-    let lastProfile
+    // Keep the department stream and notification timers alive across profile edits.
+    let lastProfile,member,queue,stopPeople=()=>{},stopAuthors=()=>{}
     const unsub=F.onSnapshot(F.doc(db,'members',user.uid),{includeMetadataChanges:true},profile=>{
       if(profile.metadata.hasPendingWrites||auth.currentUser!==user)return
       if(profile.metadata.fromCache&&(saved.uid!==user.uid||saved.at!==token.claims.auth_time||!profile.exists()))return
@@ -146,8 +148,6 @@ async function connect(){
       const fingerprint=JSON.stringify(profile.data()??null)
       if(lastProfile===fingerprint)return
       lastProfile=fingerprint
-      stopAuthors();authors.clear();stopPeople(); closeLog(); grid.replaceChildren()
-      dialog.close()
       const m=profile.data()
       if(!m){denied();permissions({},true);msg('Введите код приглашения для доступа к отделу.');return}
       if(m.blocked||token.claims.auth_time*1000<=(m.cutoff?.toMillis()||0)){
@@ -155,21 +155,38 @@ async function connect(){
         A.signOut(auth).then(()=>msg(m.blocked?'Доступ заблокирован.':'Сеанс завершён. Войдите снова.'))
         return
       }
-      role=m.role
-      if(!['admin','editor','viewer'].includes(role)){denied();return}
+      if(!['admin','editor','viewer'].includes(m.role)){denied();return}
+      const previousRole=member?.role
+      member=m;role=m.role
+      closeLog();dialog.close()
+      if(previousRole!==role){
+        stopAuthors();stopAuthors=()=>{};authors.clear()
+      }
       session(m);permissions(m)
       authors.set(user.uid,'Вы')
-      if(role==='admin')stopAuthors=F.onSnapshot(F.collection(db,'members'),snap=>{
+      if(role==='admin'&&previousRole!==role)stopAuthors=F.onSnapshot(F.collection(db,'members'),snap=>{
         authors.clear()
         for(const r of snap.docs)authors.set(r.id,r.id===user.uid?'Вы':r.data().name||(r.data().owner?'Владелец':'Сотрудник'))
+        updateAuthors();logbook.refresh()
+      },()=>{
+        // Firestore may revoke the admin-only query before the role update arrives.
+        authors.clear();authors.set(user.uid,'Вы')
         updateAuthors();logbook.refresh()
       })
       canLog=role==='admin'||m.logs===true
       view.hidden=role==='viewer'
       logs.hidden=!canLog
-      ui.start(m);daily.start(m);editor.start()
+      ui.start(m)
+      if(queue){
+        daily.profile(m)
+        if(role!=='admin')$('#layoutDialog').close()
+        if(previousRole!==role)queue.setRole(role)
+        return
+      }
+      daily.start(m);editor.start()
       let docs=[]
-      const queue=outbox({F,db,user,auth,paint,role,clock})
+      const currentQueue=outbox({F,db,user,auth,paint,role,clock})
+      queue=currentQueue
       function paint(items){
         const rows=docs.map(row=>{
           const p=row.data(),state=project(p,items.filter(e=>e.id===row.id))
@@ -227,7 +244,7 @@ async function connect(){
           toggle.setAttribute('aria-checked',String(!!p.present))
           toggle.onclick=async()=>{
             const ref=F.doc(F.collection(db,'events')),at=Date.now()
-            if(queue.pending()||row.source){queue.add(row.source||row,ref.id,at);return}
+            if(currentQueue.pending()||row.source){currentQueue.add(row.source||row,ref.id,at);return}
             toggle.disabled=true
             try{
               await F.runTransaction(db,async tx=>{
@@ -235,14 +252,14 @@ async function connect(){
                 if(current.version!==p.version)throw Error('conflict')
                 const next=mark(current,user.uid,ref.id,F.serverTimestamp())
                 tx.update(row.ref,next)
-                tx.set(ref,{person:row.id,name:current.name,author:user.uid,authorName:m.name||'',at:F.serverTimestamp(),
+                tx.set(ref,{person:row.id,name:current.name,author:user.uid,authorName:member.name||'',at:F.serverTimestamp(),
                   from:current.present,to:next.present,cancelled:next.undo?current.eventId:null})
               })
             }catch(err){
-              if(['unavailable','deadline-exceeded'].includes(err.code)){queue.add(row,ref.id,at);return}
+              if(['unavailable','deadline-exceeded'].includes(err.code)){currentQueue.add(row,ref.id,at);return}
               msg(err.message==='conflict'?'Карточку уже изменили. Проверьте текущий статус.':'Отметка не сохранена. Проверьте связь, время и статус.')
             }
-            finally{toggle.disabled=locked}
+            finally{toggle.disabled=locked||role==='viewer'}
           }
           grid.append(card)
         }
@@ -252,16 +269,15 @@ async function connect(){
         $('#away').textContent='Ушли '+(active.length-count)
         $('#empty').hidden=!!active.length
       }
-      const detach=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),{includeMetadataChanges:true},snap=>{
-        docs=snap.docs;msg('');daily.update(docs);queue.snapshot(snap)
+      const detach=F.onSnapshot(peopleQuery,{includeMetadataChanges:true},snap=>{
+        docs=snap.docs;msg('');daily.update(docs);currentQueue.snapshot(snap)
       },err=>{
         if(err.code==='permission-denied'){denied();return}
         grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=true)
         msg(err.code==='resource-exhausted'?'Квота Firebase исчерпана. Отметки остановлены, данные могут устареть.':'Нет синхронизации. Обновите страницу для повторного подключения.')
       })
-      stopPeople=()=>{detach();queue.stop()}
+      stopPeople=()=>{detach();currentQueue.stop();queue=member=null}
     },denied)
-    let stopPeople=()=>{},stopAuthors=()=>{}
     function denied(){session(null);editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople();stopAuthors()}
   })

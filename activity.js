@@ -195,14 +195,18 @@ export function activity({db,F,auth}){
     $('#syncStatus').textContent=$('#toast').textContent='';list.replaceChildren()
     $('#settings').hidden=$('#importOpen').hidden=true
   }
-  return {clear,start(m){
+  function profile(m){
+    $('#importOpen').hidden=!m.owner
+    if(!m.owner)importer.close()
+  }
+  return {clear,profile,start(m){
     clear();uid=auth.currentUser.uid;from=Date.now()
     $('#settings').hidden=false;
     const url=new URL(location.href)
     if(url.searchParams.get('settings')==='1'){
       url.searchParams.delete('settings');window.history.replaceState(null,'',url);$('#settings').click()
     }
-    $('#importOpen').hidden=!m.owner
+    profile(m)
     unsub=F.onSnapshot(F.doc(db,'alerts',uid),s=>{
       choices=s.data()?.choices||{};loaded=true;if(modal.open)render()
     },()=>{choices={};loaded=false;state.textContent='Настройки недоступны.'})

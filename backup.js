@@ -63,7 +63,10 @@ export async function unseal(file,password){
   if(new TextDecoder().decode(b.slice(0,4))!=='KNM1')throw Error('Неверный файл')
   return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(20,32)},await keyFor(password,b.slice(4,20)),b.slice(32)))
 }
-export function vault({F,db,auth,project,clock}){
+export function vault({F,db,auth,project,clock,peopleQuery}){
+  // Use the board's live query, including archived people. Keep the server
+  // requirement so an offline or partial cached list cannot replace a backup.
+  const source=group=>group==='people'?peopleQuery:F.collection(db,group)
   let uid='',timer,running=false,dates=[],selection='',preview=null,epoch=0
   const tell=message=>$('vaultStatus').textContent=message
   const active=()=>uid&&auth.currentUser?.uid===uid
@@ -72,7 +75,7 @@ export function vault({F,db,auth,project,clock}){
   async function snapshot(){
     const x={project,format:1,time:Date.now()}
     for(const group of Object.keys(fields)){
-      const docs=await F.getDocsFromServer(F.collection(db,group))
+      const docs=await F.getDocsFromServer(source(group))
       x[group]=docs.docs.map(r=>({id:r.id,data:safeRow(group,r.data())}))
     }
     x.layout=(await F.getDocFromServer(F.doc(db,'layouts','department'))).data()?.json||null
@@ -121,7 +124,7 @@ export function vault({F,db,auth,project,clock}){
     reset()
     let skipped=0
     for(const group of Object.keys(fields)){
-      const docs=await F.getDocsFromServer(F.collection(db,group)),index=new Map(docs.docs.map(r=>[r.id,r.data()]))
+      const docs=await F.getDocsFromServer(source(group)),index=new Map(docs.docs.map(r=>[r.id,r.data()]))
       for(const row of x[group]){
         const old=index.get(row.id),data=patch(group,old,row.data)
         if(!data)continue
@@ -189,7 +192,14 @@ export function vault({F,db,auth,project,clock}){
     if(active())await inspect(data)
   })
   $('vault').ontoggle=()=>{if($('vault').open&&active())list().catch(()=>tell('Не удалось загрузить список'))}
-  function auto(){if(active()&&document.visibilityState==='visible')backup(false)}
+  function auto(){
+    if(!active()||document.visibilityState!=='visible'||running||!navigator.onLine)return
+    const gen=epoch
+    const run=()=>gen===epoch&&active()&&backup(false)
+    // Only one owner tab needs to check today's slot and take the snapshot.
+    if(navigator.locks)navigator.locks.request('knm.daily.'+uid,{ifAvailable:true},lock=>lock&&run()).catch(()=>run())
+    else run()
+  }
   window.addEventListener('online',auto);document.addEventListener('visibilitychange',auto)
   return m=>{
     epoch++;clearInterval(timer);reset();dates=[];uid=m?.owner?auth.currentUser.uid:''

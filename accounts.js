@@ -177,19 +177,39 @@ export function accounts({A,F,auth,db}){
   panel.addEventListener('enter',()=>{
     clear()
     $('#memberSearch').value=''
-    const listen=(q,fn)=>F.onSnapshot(q,s=>fn(s.docs.map(d=>({...d.data(),id:d.id,ref:d.ref}))),()=>{$('#adminError').textContent='Не удалось загрузить список. Проверьте доступ.'})
-    const a=listen(F.collection(db,'members'),rows=>{members=rows;showUsers();showInvites()})
-    let b
+    const listen=(q,fn,fail)=> {
+      let active=true
+      const unsubscribe=F.onSnapshot(q,s=>{
+        if(active)fn(s.docs.map(d=>({...d.data(),id:d.id,ref:d.ref})))
+      },()=>{
+        if(!active)return
+        fail?.()
+        $('#adminError').textContent='Не удалось загрузить список. Проверьте доступ.'
+      })
+      return ()=>{active=false;unsubscribe()}
+    }
+    let stopInvites,timer
+    const stopMembers=listen(F.collection(db,'members'),rows=>{members=rows;showUsers();if(stopInvites)showInvites()})
+    function hideInvites(){
+      stopInvites?.();stopInvites=null;clearInterval(timer)
+      invites=[];$('#issued').replaceChildren()
+    }
     function tab(inviting){
       $('#userSheet').hidden=inviting;$('#inviteSheet').hidden=!inviting
       $('#userTab').setAttribute('aria-pressed',String(!inviting));$('#inviteTab').setAttribute('aria-pressed',String(inviting))
-      if(inviting&&!b)b=listen(F.query(F.collection(db,'invites'),F.orderBy('created','desc'),F.limit(50)),rows=>{invites=rows;showInvites()})
+      if(!inviting)return hideInvites()
+      if(stopInvites)return
+      $('#adminError').textContent=''
+      stopInvites=listen(F.query(F.collection(db,'invites'),F.orderBy('created','desc'),F.limit(50)),rows=>{invites=rows;showInvites()},hideInvites)
+      timer=setInterval(showInvites,30000)
     }
     $('#memberSearch').oninput=showUsers
     $('#userTab').onclick=()=>tab(false);$('#inviteTab').onclick=()=>tab(true)
     tab(false)
-    const t=setInterval(showInvites,30000)
-    stop=()=>{a();b?.();clearInterval(t)}
+    stop=()=>{
+      stopMembers();hideInvites()
+      $('#userTab').onclick=$('#inviteTab').onclick=$('#memberSearch').oninput=null
+    }
   })
   return (m={},missing=false)=>{
     clear(); self=m

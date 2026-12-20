@@ -30,11 +30,11 @@ export function withAudit(S,auth){
 }
 
 export function journal({F,db,auth,authors,clock}){
-  let stop=()=>{},generation=0,rows=[],cursor,base,profile={},older=false
+  let stop=()=>{},generation=0,rows=[],cursor,base,profile={},older=false,activeRange='',ready=false
   const history=$('history'),list=$('entries'),more=$('moreLogs'),status=$('logStatus')
   function close(){
-    stop();generation++;rows=[];cursor=base=null;older=false
-    list.replaceChildren();more.hidden=true;status.textContent=''
+    stop();stop=()=>{};generation++;rows=[];cursor=base=null;older=ready=false;activeRange=''
+    list.replaceChildren();more.hidden=true;more.disabled=false;status.textContent=''
   }
   function render(){
     const cancelled=new Set(rows.map(r=>r.data().cancelled))
@@ -52,9 +52,14 @@ export function journal({F,db,auth,authors,clock}){
     status.textContent='Найдено '+list.childElementCount+' из '+rows.length+' загруженных'+(more.hidden?'':' · Для поиска глубже загрузите ещё')
   }
   function load(){
-    close()
-    if(!profile.logs&&profile.role!=='admin')return
+    if(!profile.logs&&profile.role!=='admin')return close()
     const audit=$('logKind').value==='audit'&&profile.role==='admin'
+    const key=[audit,$('logFrom').value,$('logTo').value].join('|')
+    if(key===activeRange){
+      if(ready)render()
+      return
+    }
+    close()
     const constraints=[F.orderBy('at','desc')]
     try{
       const {start,end}=range($('logFrom').value,$('logTo').value)
@@ -62,10 +67,12 @@ export function journal({F,db,auth,authors,clock}){
       if(isFinite(end))constraints.push(F.where('at','<',F.Timestamp.fromMillis(end)))
     }catch{status.textContent='Проверьте даты';return}
     base=F.query(F.collection(db,audit?'audit':'events'),...constraints)
+    activeRange=key
     status.textContent='Загрузка…'
     const gen=generation
     stop=F.onSnapshot(F.query(base,F.limit(25)),{includeMetadataChanges:true},snap=>{
       if(gen!==generation||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return
+      ready=true
       if(older){
         const ids=new Set(snap.docs.map(d=>d.id))
         rows=[...snap.docs,...rows.filter(d=>!ids.has(d.id))]
@@ -73,7 +80,7 @@ export function journal({F,db,auth,authors,clock}){
         rows=snap.docs;cursor=rows.at(-1);more.hidden=rows.length<25
       }
       render()
-    },()=>{close();status.textContent='Журнал недоступен. Проверьте права и квоту.'})
+    },()=>{if(gen!==generation)return;close();status.textContent='Журнал недоступен. Проверьте права и квоту.'})
   }
   more.onclick=async()=>{
     if(!cursor||more.disabled)return
@@ -85,7 +92,7 @@ export function journal({F,db,auth,authors,clock}){
       const ids=new Set(rows.map(d=>d.id))
       rows.push(...snap.docs.filter(d=>!ids.has(d.id)));cursor=snap.docs.at(-1);more.hidden=snap.size<25;render()
     }catch{if(gen===generation)status.textContent='Нет связи. Повторите загрузку.'}
-    finally{more.disabled=false}
+    finally{if(gen===generation)more.disabled=false}
   }
   function kind(){
     $('logAction').replaceChildren(new Option('Все действия',''))
