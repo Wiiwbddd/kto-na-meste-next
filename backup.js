@@ -1,5 +1,5 @@
+import {visibleNote} from './note.js?v=2.9'
 const $=id=>document.getElementById(id)
-const day=now=>Math.floor((now+10800000)/86400000)
 const encoder=new TextEncoder()
 const fields={people:['name','rank','fullName','phone','extra','note','archived','position'],
   contacts:['name','rank','fullName','phone','extra','group','third','fourth','reason','car','plate','assigned','archived']}
@@ -41,6 +41,10 @@ export function patch(group,old,next){
   for(const k of fields[group]){
     if(k==='position'||k==='group')continue
     if(group==='contacts'&&old.group!==next.group)throw Error('Группа записи изменилась')
+    if(k==='note'){
+      if('note' in next&&next.note!==visibleNote(old))changes.note=next.note
+      continue
+    }
     const value=next[k]??(['third','fourth','archived'].includes(k)?false:'')
     if(value!==(old[k]??(['third','fourth','archived'].includes(k)?false:'')))changes[k]=value
   }
@@ -67,7 +71,7 @@ export function vault({F,db,auth,project,clock,peopleQuery}){
   // Use the board's live query, including archived people. Keep the server
   // requirement so an offline or partial cached list cannot replace a backup.
   const source=group=>group==='people'?peopleQuery:F.collection(db,group)
-  let uid='',timer,running=false,dates=[],selection='',preview=null,epoch=0
+  let uid='',running=false,dates=[],selection='',preview=null,epoch=0
   const tell=message=>$('vaultStatus').textContent=message
   const active=()=>uid&&auth.currentUser?.uid===uid
   const ref=slot=>F.doc(db,'backups',slot)
@@ -76,7 +80,11 @@ export function vault({F,db,auth,project,clock,peopleQuery}){
     const x={project,format:1,time:Date.now()}
     for(const group of Object.keys(fields)){
       const docs=await F.getDocsFromServer(source(group))
-      x[group]=docs.docs.map(r=>({id:r.id,data:safeRow(group,r.data())}))
+      x[group]=docs.docs.map(r=>{
+        const row=r.data(),data=safeRow(group,row)
+        if(row.note&&!visibleNote(row))delete data.note
+        return {id:r.id,data}
+      })
     }
     x.layout=(await F.getDocFromServer(F.doc(db,'layouts','department'))).data()?.json||null
     const payload=JSON.stringify(x)
@@ -84,26 +92,24 @@ export function vault({F,db,auth,project,clock,peopleQuery}){
     unpack(payload,project)
     return payload
   }
-  async function backup(manual){
-    if(!active()||running||!navigator.onLine){if(manual)tell('Дождитесь сети или окончания копирования');return}
-    const now=day(Date.now()),slot=manual?'m':String(now%7),marker='knm.daily.'+uid
-    if(!manual&&Number(localStorage.getItem(marker))===now)return
-    const gen=epoch
+  async function backup(){
+    if(!active()||running||!navigator.onLine){tell('Дождитесь сети или окончания копирования');return}
+    const gen=epoch,manual=ref('m')
     running=true
     try{
-      if(manual)tell('Создаю копию…')
-      const previous=await F.getDocFromServer(ref(slot))
-      if(!manual&&previous.exists()&&day(previous.data().at.toMillis())===now){localStorage.setItem(marker,String(now));return}
-      if(manual&&previous.exists()&&!confirm('Заменить ручную копию? Ежедневные копии сохранятся.')){tell('Отменено');return}
+      tell('Создаю копию…')
+      const previous=await F.getDocFromServer(manual)
+      if(gen!==epoch||!active())return
+      if(previous.exists()&&!confirm('Заменить предыдущую ручную копию?')){tell('Отменено');return}
       const payload=await snapshot()
       if(gen!==epoch||!active())return
       await F.runTransaction(db,async tx=>{
-        const current=await tx.get(ref(slot))
+        const current=await tx.get(manual)
+        if(gen!==epoch||!active())throw Error('Сеанс завершён')
         if(current.data()?.at?.toMillis()!==previous.data()?.at?.toMillis())throw Error('Копия изменилась')
-        tx.set(ref(slot),{at:F.serverTimestamp(),payload})
-        F.audit(tx,ref(slot),'backup',manual?'Ручная копия':'Ежедневная копия')
+        tx.set(manual,{at:F.serverTimestamp(),payload})
+        F.audit(tx,manual,'backup','Ручная копия')
       })
-      if(!manual)localStorage.setItem(marker,String(now))
       if(gen===epoch){tell('Сохранено · '+summary(JSON.parse(payload)));if($('vault').open)await list()}
     }catch{if(gen===epoch)tell('Копия не создана. Проверьте сеть, доступ, объём данных и квоту.')}
     finally{running=false}
@@ -116,7 +122,7 @@ export function vault({F,db,auth,project,clock,peopleQuery}){
     const gen=epoch,docs=await F.getDocsFromServer(F.collection(db,'backups'))
     if(gen!==epoch)return
     reset();dates=docs.docs.map(p=>({slot:p.id,payload:p.data().payload})).sort((a,b)=>JSON.parse(b.payload).time-JSON.parse(a.payload).time)
-    $('slots').replaceChildren(...dates.map(e=>new Option((e.slot==='m'?'Ручная · ':'')+summary(unpack(e.payload,project)),e.slot)))
+    $('slots').replaceChildren(...dates.map(e=>new Option((e.slot==='m'?'Ручная · ':'Архивная · ')+summary(unpack(e.payload,project)),e.slot)))
     if(!dates.length)tell('Пока нет копий')
   }
   async function inspect(payload){
@@ -158,7 +164,8 @@ export function vault({F,db,auth,project,clock,peopleQuery}){
         await F.runTransaction(db,async tx=>{
           const p=await tx.get(c.ref),layout=c.ref.parent.id==='layouts'
           if(p.exists()===c.create||(layout?p.data()?.revision:p.data()?.version)!==c.version)throw Error('Конфликт')
-          if(layout||c.create)tx.set(c.ref,c.data);else tx.update(c.ref,c.data)
+          const data='note' in c.data?{...c.data,noteAt:F.serverTimestamp()}:c.data
+          if(layout||c.create)tx.set(c.ref,data);else tx.update(c.ref,data)
           F.audit(tx,c.ref,'recover',c.label)
         });n++
       }catch{tell('Восстановлено '+n+' из '+changes.length+'. Ошибка или конфликт. Сверьте данные заново.');return}
@@ -172,7 +179,7 @@ export function vault({F,db,auth,project,clock,peopleQuery}){
     finally{b.disabled=false}
   }
   $('slots').onchange=reset
-  $('newBackup').onclick=guarded(()=>backup(true))
+  $('newBackup').onclick=guarded(backup)
   $('checkBackup').onclick=guarded(()=>inspect(selected()))
   $('recover').onclick=guarded(restore)
   $('downloadBackup').onclick=guarded(async()=>{
@@ -192,19 +199,9 @@ export function vault({F,db,auth,project,clock,peopleQuery}){
     if(active())await inspect(data)
   })
   $('vault').ontoggle=()=>{if($('vault').open&&active())list().catch(()=>tell('Не удалось загрузить список'))}
-  function auto(){
-    if(!active()||document.visibilityState!=='visible'||running||!navigator.onLine)return
-    const gen=epoch
-    const run=()=>gen===epoch&&active()&&backup(false)
-    // Only one owner tab needs to check today's slot and take the snapshot.
-    if(navigator.locks)navigator.locks.request('knm.daily.'+uid,{ifAvailable:true},lock=>lock&&run()).catch(()=>run())
-    else run()
-  }
-  window.addEventListener('online',auto);document.addEventListener('visibilitychange',auto)
   return m=>{
-    epoch++;clearInterval(timer);reset();dates=[];uid=m?.owner?auth.currentUser.uid:''
+    epoch++;reset();dates=[];uid=m?.role==='admin'&&m.owner?auth.currentUser.uid:''
     $('vault').hidden=!uid;$('vault').open=false;$('slots').replaceChildren()
     $('keyBackup').value=$('backupFile').value='';tell('')
-    if(uid){auto();timer=setInterval(auto,3600000)}
   }
 }

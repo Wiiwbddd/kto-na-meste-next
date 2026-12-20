@@ -19,8 +19,9 @@ section{gap:16px}section time{margin-left:auto;font-size:13px}#here,#away{font-s
 .page,#panel.page,#history.page{width:min(1120px,96%);max-height:none;margin:0 auto;padding:30px 12px}
 .page h2,#history h2{font-size:26px;letter-spacing:-.04em;margin:0}
 .top,.tools,#groups,#record .actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top,.actions{flex-wrap:wrap}
 .tools{margin:22px 0 16px}
-#groups{gap:2px;background:var(--control);padding:4px;border-radius:12px}
+#groups{gap:6px;background:var(--control);padding:4px;border-radius:12px}
 #search{width:min(330px,35%);height:40px;margin-left:auto;background:var(--panel)}
 #archive{height:40px}
 .columns{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:22px;align-items:start}
@@ -39,7 +40,7 @@ section{gap:16px}section time{margin-left:auto;font-size:13px}#here,#away{font-s
 #fields .check{display:flex;align-items:center;gap:9px}
 #fields .check input{width:20px;height:20px;accent-color:var(--blue)}
 #fields label:last-child,#fields label:nth-child(5){grid-column:1/-1}
-#record .actions{gap:4px;flex-wrap:wrap}
+#record .actions{gap:10px;flex-wrap:wrap}
 #record .actions button{width:auto;min-height:42px;padding-inline:10px}
 #archiveRecord{color:var(--ink);margin-right:auto}
 #recordCancel{margin-left:auto}
@@ -66,10 +67,10 @@ dialog{max-height:92dvh}
 }
 @media(max-width:570px){
  header{padding:10px;gap:8px}header strong{font-size:15px;gap:5px}header strong svg{width:25px;height:25px}
- header aside{gap:2px}.group button{width:30px}
+ header aside{gap:4px}.group button{width:30px}
  #logout{font-size:0;gap:0;width:33px}#logout svg{width:20px}
  #full{width:30px}
- nav{width:100%;gap:0}nav a{font-size:12px;padding:9px 3px;flex:auto}
+ nav{width:100%;gap:4px}nav a{font-size:12px;padding:9px 3px;flex:auto}
  #deptPage section h1{width:100%}section #view,section #add{font-size:12px;padding-inline:8px}
  #deptPage section{gap:8px}#here,#away{font-size:12px}
  .page,#panel.page,#history.page{padding:20px 8px}
@@ -100,32 +101,33 @@ dialog{max-height:92dvh}
 #noMatch{text-align:center;margin:3rem;color:var(--muted)}
 #staffExtra{resize:vertical;min-height:56px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;font:inherit;width:100%}
 #person{max-height:85dvh;overflow:auto;gap:10px}
-main:not(.expanded){height:calc(100dvh - 164px);min-height:550px;row-gap:5px}
-article{position:relative;padding-left:10px}
-article .when,article .memo,article .job,article .call{display:block;width:100%;height:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted);text-align:left;padding:0}
+main:not(.expanded){height:auto;grid-template-rows:repeat(10,minmax(60px,auto));min-height:0;row-gap:6px}
+article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:5px 8px;padding:6px 8px 6px 10px}
+article .personHead{display:grid;gap:4px;align-content:center}
+article .when,article .job,article .call{display:block;width:100%;height:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted);text-align:left;padding:0}
 article .call{color:var(--blue);text-decoration:none;font-weight:550}
-article .call:hover,article .memo:hover,article .details:hover b{text-decoration:underline}
+article .call:hover,article .memoEdit:hover,article .details:hover b{text-decoration:underline}
 article .when{display:flex;gap:5px;align-items:baseline}
 article .by{max-width:42%;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--ink)}
-article .memo{position:absolute;left:10px;bottom:4px;width:calc(100% - 65px);font-size:11px}
-main:not(.expanded) :is(.job,.call,.by,.blank){display:none}
-main:not(.expanded) article:has(.memo:not(.blank))>div{padding-bottom:13px}
+article :is(.memoEdit,.memoText){display:block;grid-column:1/-1;width:100%;height:auto;min-width:0;margin:0;padding:4px 7px;border-radius:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:11px;color:var(--ink)}
+article .memoEdit{background:var(--control);min-height:26px}
+article .memoText{border-top:1px solid var(--line);border-radius:0}
+main:not(.expanded) :is(.job,.call,.by){display:none}
 main.expanded{height:auto;min-height:0;grid-template: none / repeat(auto-fit,minmax(min(100%,213px),1fr));grid-auto-flow:row;grid-auto-rows:auto;gap:8px;align-items:stretch}
-.expanded article{min-height:100px;border-radius:12px;padding:7px 5px 25px 10px;border-left:3px solid var(--red);background:color-mix(in srgb,var(--tint) 11%,var(--panel))}
+.expanded article{min-height:100px;border-radius:12px;padding:8px 7px 7px 10px;border-left:3px solid var(--red);background:color-mix(in srgb,var(--tint) 11%,var(--panel))}
 .dark .expanded article{background:color-mix(in srgb,var(--tint) 23%,var(--panel));--muted:#c9cbd5;--blue:#97ceff}
 .expanded article[data-present=true]{border-left-color:var(--green)}
 .expanded article b{font-size:14px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
 .expanded article .job{font-size:11px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .expanded article .call:not(:empty){margin-top:2px}
 .expanded article .when,.expanded article time{font-size:11px;margin-top:2px}
-.expanded article .memo{bottom:0;left:0;padding:4px 10px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;width:100%;color:var(--ink)}
-.expanded article .blank{color:var(--muted)}
+.expanded article :is(.memoEdit,.memoText){font-size:12px}
 .expanded article [role=switch]{width:46px}
 .expanded article [role=switch]:before{width:26px;height:26px;border-radius:8px;background:transparent;border:1.5px solid var(--red)}
 .expanded article [role=switch]:after{display:none}
 .expanded article [aria-checked=true]:before{content:"✓";background:#168851;color:white;font-size:19px;font-weight:bold;border-color:transparent;line-height:26px}
-@media(max-width:1150px){main:not(.expanded){height:auto;min-height:0;grid-template:none;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));grid-auto-rows:66px}}
-@media(max-width:700px){#tools{padding-inline:14px;gap:6px}#tools button{font-size:12px;padding-inline:8px}#findStaff{width:100%}main.expanded{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}.expanded article{min-height:120px;padding:10px 8px 36px 12px}.expanded article .memo{padding:9px 12px;font-size:13px}.expanded article .call:not(:empty){padding:5px 0;font-size:14px}.expanded article b{font-size:16px}.expanded article .job{font-size:13px}}
+@media(max-width:1150px){main:not(.expanded){grid-template:none;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));grid-auto-rows:minmax(66px,auto)}}
+@media(max-width:700px){#tools{padding-inline:14px;gap:8px}#tools button{font-size:12px;padding-inline:8px}#findStaff{width:100%}main.expanded{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}.expanded article{min-height:110px;padding:10px 8px 8px 12px}article :is(.memoEdit,.memoText){padding:7px 10px;font-size:12px}article .memoEdit{min-height:32px}.expanded article .call:not(:empty){padding:5px 0;font-size:14px}.expanded article b{font-size:16px}.expanded article .job{font-size:13px}}
 /* Shared layout and editor */
 #layoutOpen,#layoutDialog :is(.layoutHead,.layoutBar) button:not(.primary){background:var(--control);color:var(--ink)}
 #layoutDialog[open]{display:flex;flex-direction:column;background:var(--bg);width:100vw;max-width:none;height:100dvh;max-height:none;border-radius:0;margin:0;padding:0;overflow:hidden}
@@ -164,7 +166,7 @@ body:has(#layoutDialog[open]){overflow:hidden}
 }
 @media(max-width:700px){
  .layoutHead h2{width:100%;font-size:17px}
- .layoutHead,.layoutBar{gap:5px;padding:8px}
+ .layoutHead,.layoutBar{gap:8px;padding:8px}
  #layoutDialog .layoutHead button{padding:0 7px;font-size:12px}
  .layoutHint{font-size:12px;padding:7px}
  #board article{touch-action:pan-y pan-x;cursor:pointer}
@@ -274,3 +276,19 @@ body:has(#layoutDialog[open]){overflow:hidden}
 #layoutDialog #swatches button{width:100%;height:auto;min-height:34px;text-align:left;justify-content:flex-start;font-size:13px;padding:7px 10px}
 #swatches button[aria-pressed=true]{outline:2px solid var(--blue);outline-offset:-2px}
 @media(max-width:700px){#layoutDialog #swatches{grid-template-columns:1fr 1fr}.layoutBar .colors{order:-1}}
+
+.group{gap:4px}
+.hint{color:var(--muted);font-size:13px;line-height:1.45}
+.accessGroup label:has(input:disabled){color:var(--muted)}
+#noteForm textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;resize:vertical}
+#noteForm .actions{justify-content:flex-end;gap:10px}
+#noteForm button{width:auto;padding-inline:15px}
+#noteError:empty,#prefStatus:empty{display:none}
+#importBox #importSave{margin-top:12px}
+.operations :is(button,.primary){white-space:normal;height:auto;min-height:42px;padding-block:6px}
+.operations input[type=date]{min-width:0}
+@media(max-width:570px){
+ #history .operations label{flex:1 1 190px}
+ #history input[type=date]{flex:1}
+ #settingsBox .top,#card .actions{gap:10px}
+}

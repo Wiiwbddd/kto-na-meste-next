@@ -1,9 +1,11 @@
-import {cutoff,stale,notify,reset} from './day.js'
+import {cutoff,stale,notify,reset} from './day.js?v=2.9'
 const $=s=>document.querySelector(s)
 const text=(tag,str)=>Object.assign(document.createElement(tag),{textContent:str})
 const clock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',timeStyle:'medium'})
 const deviceKey='dept.notify.'
 const normalize=v=>v.trim().toLocaleLowerCase('ru').replace(/\s+/g,' ')
+const eventName=present=>present?'Пришёл':'Ушёл'
+export const notificationBody=p=>eventName(p.present)+' · '+clock.format(p.changedAt.toDate())+' МСК'
 export function plan(raw,known,profiles=new Map()){
   const names=[],seen=new Set(known.map(normalize))
   let duplicates=0
@@ -106,33 +108,47 @@ export function morning({run,status}){
 export function activity({db,F,auth}){
   let uid='',rows=[],choices={},unsub=()=>{},generation=0,from=0,loaded=false
   const previous=new Map(),pending=new Map()
-  const modal=$('#settingsBox'),list=$('#prefs'),device=$('#device'),state=$('#alertState')
-  let noticeTimer,resetter
+  const modal=$('#settingsBox'),list=$('#prefs'),device=$('#device'),state=$('#alertState'),prefStatus=$('#prefStatus')
+  let noticeTimer,resetter,deviceError=''
+  const supportsSystem=()=>window.isSecureContext&&typeof window.Notification==='function'
+  function selected(){
+    return !!uid&&localStorage.getItem(deviceKey+uid)==='yes'
+  }
   function enabled(){
-    return 'Notification' in window&&Notification.permission==='granted'&&localStorage.getItem(deviceKey+uid)==='yes'
+    return supportsSystem()&&Notification.permission==='granted'&&selected()
   }
   function status(){
+    const supported=supportsSystem(),denied=supported&&Notification.permission==='denied'
     device.textContent=enabled()?'Отключить на устройстве':'Включить на устройстве'
-    device.disabled=!('Notification' in window)
-    state.textContent=device.disabled?'Браузер поддерживает только сообщения внутри страницы.':Notification.permission==='denied'?'Уведомления заблокированы в настройках браузера.':enabled()?'Системные уведомления включены.':'Сейчас уведомления появятся только на странице.'
+    device.disabled=!supported||denied
+    state.textContent=denied?'Браузер заблокировал системные уведомления. Измените разрешение для сайта.':
+      !supported?'В этом браузере доступны сообщения на странице.':
+      deviceError|| (enabled()?'Системные уведомления включены. Нужна открытая вкладка.':
+        'В открытой вкладке будут сообщения на странице.')
+    if(!navigator.onLine)state.textContent+=' Сейчас нет сети.'
   }
   device.onclick=async()=>{
     const id=uid
+    deviceError=''
     if(enabled())localStorage.removeItem(deviceKey+id)
     else try{
       if(await Notification.requestPermission()==='granted'&&uid===id){
         localStorage.setItem(deviceKey+id,'yes')
         await show('Уведомления включены','Проверка уведомлений на этом устройстве','test-'+uid)
       }
-    }catch{state.textContent='Не удалось включить уведомления. Проверьте разрешения браузера.';return}
+    }catch{
+      if(uid!==id)return
+      localStorage.removeItem(deviceKey+id)
+      deviceError='Проверочное уведомление не отправилось. Пока доступны сообщения на странице.'
+    }
     status()
   }
   async function show(title,body,tag){
     const opts={body,tag,icon:new URL('icon.svg',location.href).href,renotify:false}
-    if('serviceWorker' in navigator){
+    if('serviceWorker' in navigator)try{
       const worker=await navigator.serviceWorker.getRegistration(location.href)
-      if(worker?.active&&enabled())return worker.showNotification(title,opts)
-    }
+      if(worker?.active&&enabled()){await worker.showNotification(title,opts);return}
+    }catch{ /* The browser may also support notifications directly. */ }
     if(enabled())new Notification(title,opts)
   }
   $('#settings').onclick=()=>{status();render();modal.showModal()}
@@ -147,8 +163,8 @@ export function activity({db,F,auth}){
     try{
       const data=Object.fromEntries(active.map(r=>[r.id,value]))
       await F.setDoc(F.doc(db,'alerts',id),{choices:data},{merge:true})
-      if(id===uid)state.textContent=value?'Выбраны «На месте» и «Ушли» всех сотрудников.':'Все подписки сняты.'
-    }catch{if(id===uid)state.textContent='Не удалось сохранить выбор.'}
+      if(id===uid)prefStatus.textContent=value?'Выбраны «Пришёл» и «Ушёл» для всех сотрудников.':'Все подписки сняты.'
+    }catch{if(id===uid)prefStatus.textContent='Не удалось сохранить выбор.'}
     finally{if(id===uid&&modal.open)render()}
   }
   $('#allOn').onclick=()=>bulk(3)
@@ -163,7 +179,7 @@ export function activity({db,F,auth}){
       if(!normalize(row.data().name).includes(normalize(search.value)))continue
       const label=row.data().name, group=text('div','')
       group.append(text('span',label))
-      for(const [bit,action] of [[1,'На месте'],[2,'Ушли']]){
+      for(const [bit,action] of [[1,eventName(true)],[2,eventName(false)]]){
         const box=document.createElement('input')
         box.type='checkbox';box.setAttribute('aria-label',label+' · '+action)
         box.disabled=!loaded;box.checked=!!(choices[row.id]&bit)
@@ -177,7 +193,7 @@ export function activity({db,F,auth}){
               const val=checked?old|bit:old&~bit
               tx.set(pref,{choices:{[row.id]:val}},{merge:true})
             })
-          }catch{if(uid===id){render();state.textContent='Не удалось сохранить выбор. Проверьте подключение.'}}
+          }catch{if(uid===id){render();prefStatus.textContent='Не удалось сохранить выбор. Проверьте подключение.'}}
           finally{box.disabled=false}
         }
         group.append(box)
@@ -192,10 +208,15 @@ export function activity({db,F,auth}){
     const send=async()=>{
       if(gen!==generation||localStorage.getItem(key)===p.eventId||!notify(choices[id],p))return
       localStorage.setItem(key,p.eventId)
-      const body=(p.present?'На месте':'Ушли')+' · '+clock.format(p.changedAt.toDate())+' МСК'
+      const body=notificationBody(p)
       $('#toast').textContent=p.name+' · '+body
       clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#toast').textContent='',7000)
-      if(enabled())try{await show(p.name,body,p.eventId)}catch{state.textContent='Ошибка системного уведомления.'}
+      if(enabled())try{
+        await show(p.name,body,p.eventId)
+        if(gen===generation){deviceError='';status()}
+      }catch{
+        if(gen===generation){deviceError='Системное уведомление не отправилось. Событие показано на странице.';status()}
+      }
     }
     if(navigator.locks)await navigator.locks.request(key,send)
     else await send()
@@ -213,7 +234,7 @@ export function activity({db,F,auth}){
     },Math.max(1,p.changedAt.toMillis()+10500-Date.now()))
     pending.set(row.id,timer)
   }
-  const sweep=()=>resetter?.sweep()
+  const sweep=()=>{resetter?.sweep();if(modal.open)status()}
   for(const ev of ['online','offline','pageshow','focus'])window.addEventListener(ev,sweep)
   document.addEventListener('visibilitychange',sweep)
   const importer=$('#importBox'),raw=$('#names'),result=$('#importResult')
@@ -250,7 +271,7 @@ export function activity({db,F,auth}){
   }
   function clear(){
     resetter?.stop();resetter=null;generation++;uid='';rows=[];choices={};loaded=false;unsub();modal.close();importer.close()
-    previous.clear();pending.forEach(t=>clearTimeout(t));pending.clear()
+    previous.clear();pending.forEach(t=>clearTimeout(t));pending.clear();deviceError='';prefStatus.textContent=''
     $('#syncStatus').textContent=$('#toast').textContent='';list.replaceChildren()
     $('#settings').hidden=$('#importOpen').hidden=true
   }
@@ -269,7 +290,7 @@ export function activity({db,F,auth}){
     profile(m)
     unsub=F.onSnapshot(F.doc(db,'alerts',uid),s=>{
       choices=s.data()?.choices||{};loaded=true;if(modal.open)render()
-    },()=>{choices={};loaded=false;state.textContent='Настройки недоступны.'})
+    },()=>{choices={};loaded=false;prefStatus.textContent='Подписки недоступны. Проверьте связь.';if(modal.open)render()})
   },update(docs){
     rows=docs
     for(const row of docs){

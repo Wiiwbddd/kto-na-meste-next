@@ -1,4 +1,4 @@
-import {cutoff} from './day.js'
+import {cutoff} from './day.js?v=2.9'
 export function mark(p,uid,eventId,stamp,now=Date.now()){
   const undo=p.changedBy===uid && p.undo===false && p.changedAt.toMillis()>=cutoff(now) && now<=p.changedAt.toMillis()+10000
   return {
@@ -6,3 +6,4 @@ export function mark(p,uid,eventId,stamp,now=Date.now()){
     changedAt:undo?p.priorAt:stamp,priorAt:p.changedAt??null
   }
 }
+

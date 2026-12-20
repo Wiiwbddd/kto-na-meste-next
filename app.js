@@ -1,14 +1,15 @@
-import {withAudit,journal} from './ops.js?v=reads1'
-import {vault} from './backup.js?v=reads1'
-import {jobColor} from './colors.js?v=palette1'
-import {layout} from './layout.js?v=ops1'
-import {activity} from './activity.js?v=morning2'
-import {outbox,project} from './offline.js?v=morning2'
-import {stale} from './day.js'
-import {accounts} from './accounts.js?v=reads1'
-import {pages} from './pages.js?v=ops1'
-import {mark} from './mark.js?v=morning1'
-import {label} from './time.js?v=morning1'
+import {withAudit,journal} from './ops.js?v=2.9'
+import {vault} from './backup.js?v=2.9'
+import {jobColor} from './colors.js?v=2.9'
+import {layout} from './layout.js?v=2.9'
+import {activity} from './activity.js?v=2.9'
+import {outbox,project} from './offline.js?v=2.9'
+import {cutoff,stale} from './day.js?v=2.9'
+import {accounts} from './accounts.js?v=2.9'
+import {pages} from './pages.js?v=2.9'
+import {mark} from './mark.js?v=2.9'
+import {label} from './time.js?v=2.9'
+import {canEditNote,visibleNote} from './note.js?v=2.9'
 function refresh(){
   for(const time of document.querySelectorAll('article time')){
     const at=time.dataset.at
@@ -74,11 +75,11 @@ async function connect(){
   }
   const daily=activity({F,db,auth})
   const ui=pages({A,F,auth,db,locked:()=>locked})
-  const dialog=$('#card'), view=$('#view')
+  const dialog=$('#card'), view=$('#view'), noteBox=$('#noteBox'), noteInput=$('#noteInput'), noteError=$('#noteError')
   const permissions=accounts({A,F,auth,db,msg})
-  let locked=false, role='',canLog=false
+  let locked=false, role='',canLog=false,canNote=false,detailId='',editingNote
   const editor=layout({F,db,grid,allowed:()=>role==='admin'&&!locked})
-  $('#deptPage').addEventListener('leave',()=>$('#layoutDialog').close())
+  $('#deptPage').addEventListener('leave',()=>{$('#layoutDialog').close();noteBox.close();dialog.close()})
   const report=err=>msg(({
     'auth/network-request-failed':'Нет связи с Firebase. Проверьте подключение.',
     'auth/too-many-requests':'Слишком много попыток. Попробуйте позже.',
@@ -100,23 +101,73 @@ async function connect(){
     locked=!locked;ui.refresh();editor.refresh()
     view.setAttribute('aria-pressed',String(locked))
     logs.hidden=!canLog
-    grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=locked||role==='viewer')
+    refreshBoardAccess()
+  }
+  function refreshBoardAccess(){
+    for(const card of grid.children){
+      const editable=!locked&&canNote
+      card.querySelector('[role=switch]').disabled=locked||role==='viewer'
+      const memo=card.querySelector('.memoText')
+      memo.hidden=editable||!memo.textContent
+      card.querySelector('.memoEdit').hidden=!editable
+    }
+  }
+  $('#noteCancel').onclick=()=>noteBox.close()
+  noteBox.onclose=()=>{editingNote=null;noteError.textContent='';noteInput.value=''}
+  function openNote(row){
+    if(!canNote||locked)return
+    const p=row.data(),initial=visibleNote(p)
+    editingNote={row,initial}
+    $('#notePerson').textContent=p.name
+    noteError.textContent=''
+    noteInput.value=initial
+    noteBox.showModal()
+  }
+  $('#noteForm').onsubmit=async e=>{
+    e.preventDefault()
+    if(!canNote||locked||!editingNote)return
+    const saving=editingNote,{row,initial}=saving,note=noteInput.value.trim()
+    if(noteInput.value===initial||note===initial){noteBox.close();return}
+    const save=$('#noteSave')
+    save.disabled=true
+    noteError.textContent=''
+    try{
+      await F.runTransaction(db,async tx=>{
+        const current=(await tx.get(row.ref)).data()
+        if(!current||current.archived||current.version!==(row.source||row).data().version)throw Error('conflict')
+        tx.update(row.ref,{note,noteAt:F.serverTimestamp(),version:current.version+1})
+        F.audit(tx,row.ref,'edit',current.name)
+      })
+      if(editingNote===saving)noteBox.close()
+    }catch(err){
+      if(editingNote===saving)noteError.textContent=err.message==='conflict'?'Карточка изменилась. Откройте примечание заново.':'Не удалось сохранить примечание. Проверьте права и подключение.'
+    }finally{save.disabled=false}
   }
   $('#cancel').onclick=()=>dialog.close()
+  function detailNote(value){
+    const list=$('#summaryFields')
+    for(const previous of list.querySelectorAll('.detailNote'))previous.remove()
+    if(!value)return
+    const dt=document.createElement('dt'),dd=document.createElement('dd')
+    dt.className=dd.className='detailNote'
+    dt.textContent='Примечание';dd.textContent=value;list.append(dt,dd)
+  }
   function details(row){
     const p=row.data(),list=$('#summaryFields')
+    detailId=row.id
     $('#heading').textContent=p.name
     list.replaceChildren()
     const stamp=label(p.changedAt?.toMillis(),p.present,Date.now(),true,p.changedAt&&p.resetAt?.isEqual(p.changedAt))
-    for(const [key,value] of [['ФИО',p.fullName],['Звание',p.rank],['Должность и доп. информация',p.extra],['Телефон',p.phone],['Последняя отметка',stamp],['Примечание',p.note]]){
+    for(const [key,value] of [['ФИО',p.fullName],['Звание',p.rank],['Должность и доп. информация',p.extra],['Телефон',p.phone],['Последняя отметка',stamp]]){
       if(!value)continue
       const dt=document.createElement('dt'),dd=document.createElement('dd')
       dt.textContent=key;dd.textContent=value;list.append(dt,dd)
     }
+    detailNote(visibleNote(p))
     $('#toDirectory').onclick=()=>{dialog.close();ui.showStaff(p.name)}
     dialog.showModal()
   }
-  dialog.onclose=()=>{$('#summaryFields').replaceChildren();$('#heading').textContent='';$('#toDirectory').onclick=null}
+  dialog.onclose=()=>{detailId='';$('#summaryFields').replaceChildren();$('#heading').textContent='';$('#toDirectory').onclick=null}
   const logs=$('#logs'),logbook=journal({F,db,auth,authors,clock}),closeLog=logbook.close
   const peopleQuery=F.query(F.collection(db,'people'),F.orderBy('position'))
   const backups=vault({F,db,auth,project:config.projectId,clock,peopleQuery})
@@ -124,7 +175,7 @@ async function connect(){
   let stop=()=>{}
   A.onAuthStateChanged(auth,async user=>{
     session(null);editor.stop();daily.clear(); ui.reset(user); permissions()
-    stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg('')
+    stop(); closeLog(); logs.hidden=true; dialog.close(); noteBox.close(); view.hidden=true; grid.replaceChildren(); msg('')
     mode="all";search.value="";authors.clear()
     form.hidden=!!user
     grid.hidden=$('section').hidden=true
@@ -158,7 +209,7 @@ async function connect(){
       if(!['admin','editor','viewer'].includes(m.role)){denied();return}
       const previousRole=member?.role
       member=m;role=m.role
-      closeLog();dialog.close()
+      closeLog();dialog.close();noteBox.close()
       if(previousRole!==role){
         stopAuthors();stopAuthors=()=>{};authors.clear()
       }
@@ -174,6 +225,7 @@ async function connect(){
         updateAuthors();logbook.refresh()
       })
       canLog=role==='admin'||m.logs===true
+      canNote=canEditNote(m)
       view.hidden=role==='viewer'
       logs.hidden=!canLog
       ui.start(m)
@@ -181,6 +233,7 @@ async function connect(){
         daily.profile(m)
         if(role!=='admin')$('#layoutDialog').close()
         if(previousRole!==role)queue.setRole(role)
+        refreshBoardAccess();editor.render()
         return
       }
       daily.start(m);editor.start()
@@ -191,20 +244,33 @@ async function connect(){
         const rows=docs.map(row=>{
           const p=row.data(),state=project(p,items.filter(e=>e.id===row.id))
           if(!state.last&&!stale(p))return row
-          const data={...p,...state,pending:!!state.last,
-            changedAt:state.last?F.Timestamp.fromMillis(state.last.at):null,
-            changedBy:state.last?user.uid:'system',undo:false}
+          const changedAt=F.Timestamp.fromMillis(state.last?.at??cutoff())
+          const data={...p,...state,pending:!!state.last,changedAt,
+            resetAt:state.last?p.resetAt:changedAt,changedBy:state.last?user.uid:'system',undo:false}
           return {id:row.id,ref:row.ref,data:()=>data,source:row}
         })
         grid.hidden=$('section').hidden=false
         grid.replaceChildren()
         let count=0
         ui.rows(rows)
+        if(dialog.open){
+          const current=rows.find(r=>r.id===detailId)
+          if(current)detailNote(visibleNote(current.data()))
+          else dialog.close()
+        }
+        if(noteBox.open&&editingNote&&noteInput.value===editingNote.initial&&!$('#noteSave').disabled){
+          const current=rows.find(r=>r.id===editingNote.row.id)
+          if(current&&!current.data().archived){
+            const initial=visibleNote(current.data())
+            editingNote={row:current,initial}
+            noteInput.value=initial
+          }else noteBox.close()
+        }
         const active=rows.filter(r=>!r.data().archived)
         for(const row of active){
           const p=row.data(), card=document.createElement('article')
           if(p.present)count++
-          card.innerHTML='<div><button class="details"><b></b><span class="job"></span></button><a class="call"></a><button class="when"><span class="by"></span><time></time></button></div><button role="switch"></button><button class="memo"></button>'
+          card.innerHTML='<div class="personHead"><button class="details"><b></b><span class="job"></span></button><a class="call"></a><button class="when"><span class="by"></span><time></time></button></div><button role="switch"></button><button class="memoEdit"></button><p class="memoText"></p>'
           card.dataset.key=row.id
           if(p.pending){card.classList.add('pending');card.title='Ожидает отправки'}
           card.dataset.present=String(p.present)
@@ -233,11 +299,13 @@ async function connect(){
           time.textContent=label(at,p.present,Date.now(),false,isReset)
           time.title=label(at,p.present,Date.now(),true,isReset)
           card.querySelector('.details').onclick=()=>details(row)
-          const memo=card.querySelector('.memo')
-          memo.hidden=!p.note;memo.textContent=p.note||''
-          memo.classList.toggle('blank',!p.note)
-          memo.title=p.note||'Примечание'
-          memo.onclick=()=>details(row)
+          const memo=card.querySelector('.memoEdit'),note=visibleNote(p)
+          const memoText=card.querySelector('.memoText')
+          memoText.textContent=memoText.title=note
+          memo.textContent=note||'Добавить примечание'
+          memo.title=note||'Добавить примечание'
+          memo.setAttribute('aria-label',(note?'Изменить':'Добавить')+' примечание · '+p.name)
+          memo.onclick=()=>openNote(row)
           const toggle=card.querySelector('[role=switch]')
           toggle.disabled=locked||role==='viewer'
           toggle.setAttribute('aria-label',p.name+' на месте')
@@ -264,7 +332,7 @@ async function connect(){
           grid.append(card)
         }
         $('#tools').hidden=!active.length
-        updateAuthors();editor.render();filter()
+        updateAuthors();refreshBoardAccess();filter();editor.render()
         $('#here').textContent='На месте '+count+' из '+active.length
         $('#away').textContent='Ушли '+(active.length-count)
         $('#empty').hidden=!!active.length
@@ -278,7 +346,7 @@ async function connect(){
       })
       stopPeople=()=>{detach();currentQueue.stop();queue=member=null}
     },denied)
-    function denied(){session(null);editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    function denied(){session(null);editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();noteBox.close();view.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople();stopAuthors()}
   })
 }

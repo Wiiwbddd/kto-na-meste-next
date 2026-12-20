@@ -100,8 +100,11 @@ export function accounts({A,F,auth,db}){
       for(const k of ['markAccess','notes','directory','logs','grant']){
         const field=fields[k]
         field.disabled=k==='grant'?(!self.owner||!admin.checked):admin.checked||(k==='notes'&&!mark.checked)
-        field.parentElement.hidden=field.disabled
+        field.parentElement.hidden=field.disabled&&k!=='notes'
       }
+      $('#accessHint').textContent=admin.checked?'Администратор может ставить отметки, изменять примечания и справочники, просматривать оба журнала.':
+        mark.checked?'Оператор может ставить отметки. Дополнительные права выбираются отдельно.':
+        'Наблюдатель видит доску и справочники. Для права менять примечания разрешите отмечать приход и уход.'
     }
     admin.onchange()
     const result=$('#editError')

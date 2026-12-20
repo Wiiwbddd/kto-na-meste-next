@@ -58,7 +58,7 @@ dialog select{font:inherit;background:var(--bg);color:var(--ink);border:1px soli
 #editUser label{display:flex;align-items:center;gap:10px}
 #editUser input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
 #editUser{gap:12px}#panel button:disabled{opacity:.5}
-#panel .actions{flex-wrap:wrap}#inviteRole{flex:1;min-width:145px}
+#panel .actions{flex-wrap:wrap}
 #login{gap:12px}
 nav{gap:5px}header{gap:1.8vw}
 @media(max-width:1150px){header{flex-wrap:wrap;height:auto;padding-block:10px}nav{width:100%;order:3}main{height:auto;grid-auto-rows:66px}}
@@ -77,7 +77,7 @@ article.pending .by:after{content:" · В очереди"}
 .operations input[type=file]{padding:10px}
 .operations button.primary{background:#0866d6;color:white}
 #entries small{display:block;color:var(--muted);margin-top:5px}
-</style><link rel="stylesheet" href="pages.css?v=palette2">
+</style><link rel="stylesheet" href="pages.css?v=2.9">
 <body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Кто на месте</strong>
 <nav aria-label="Разделы" hidden><a href="#dept">Отдел</a><a href="#info">Информация</a><a id="logs" hidden href="#logs">Логи</a><a id="admin" hidden href="#admin">Админ</a></nav>
 <aside><div class="group" role="group" aria-label="Оформление">
@@ -90,7 +90,7 @@ article.pending .by:after{content:" · В очереди"}
 <input type="email" placeholder="Электронная почта" autocomplete="username" required>
 <input type="password" placeholder="Пароль" autocomplete="current-password" required>
 <button>Войти</button><button type="button" class="link" id="register">Регистрация по приглашению</button><button type="button" class="link" id="reset">Забыли пароль?</button>
-<a class="apkDownload" href="./KtoNaMeste-2.8.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.8</small></span></a></form>
+<a class="apkDownload" href="./KtoNaMeste-2.9.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.9</small></span></a></form>
 <p id="msg" role="status">Подключение…</p>
 <div hidden class="page" id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2></div>
 <div class="operations">
@@ -108,13 +108,21 @@ article.pending .by:after{content:" · В очереди"}
 <button type="button" class="primary" id="cancel">Закрыть</button></div></dialog>
 <dialog id="join" aria-labelledby="joinTitle"><form id="registration">
 <h2 id="joinTitle">Вступить в отдел</h2>
-<p>Код выдаёт администратор. Для следующих входов понадобятся почта и пароль.</p>
+<p>Код выдаёт администратор. Сразу после входа вам доступен просмотр доски и справочника. Администратор может выдать дополнительные права.</p>
+<p>Для следующих входов понадобятся почта и пароль.</p>
 <input name="invitation" aria-label="Код приглашения" placeholder="Код приглашения" autocomplete="off" required>
 <input name="display" aria-label="Имя" placeholder="Ваше имя" autocomplete="name" maxlength="80" required>
 <input class="credential" type="email" name="email" aria-label="Почта" placeholder="Электронная почта" autocomplete="username" required>
 <input class="credential" type="password" name="password" aria-label="Пароль" placeholder="Пароль от 8 символов" autocomplete="new-password" minlength="8" required>
 <div role="alert" id="joinError"></div>
 <button id="joinSubmit">Вступить</button><button class="link" type="button" id="joinCancel">Отмена</button>
+</form></dialog>
+<dialog id="noteBox" aria-labelledby="noteTitle"><form id="noteForm">
+<h2 id="noteTitle">Примечание</h2><p id="notePerson"></p>
+<textarea id="noteInput" rows="3" maxlength="200" aria-label="Текст примечания" placeholder="До 200 символов"></textarea>
+<p class="hint">Примечание скроет первая отметка прихода или ухода, сделанная через 3 минуты после сохранения или позже. Чтобы удалить примечание, сохраните пустое поле.</p>
+<div role="alert" id="noteError"></div>
+<div class="actions"><button type="button" class="link" id="noteCancel">Отмена</button><button id="noteSave">Сохранить</button></div>
 </form></dialog>
 <div hidden class="page" id="panel" aria-labelledby="adminTitle">
 <div class="top"><h2 id="adminTitle">Администрирование</h2><button class="link" id="importOpen" hidden>Импорт сотрудников</button></div>
@@ -124,7 +132,7 @@ article.pending .by:after{content:" · В очереди"}
 <p>Firebase показывает чтения, записи и удаления по всему проекту. Последние 24 часа могут захватывать две суточные квоты. Для просмотра нужен доступ к проекту Firebase.</p>
 </div>
 <details hidden id="vault" class="sheet opsbox"><summary>Резервные копии · Только владелец</summary>
-<p>Отдел, включая архив, «Северяне», «Водители» и раскладка. Семь дневных слотов в Firebase и одна ручная копия. Автосохранение при открытом сайте владельца раз в день по Москве. Для отдельной копии скачайте файл.</p>
+<p>Владелец сохраняет копию вручную. В неё входят отдел, архив, «Северяне», «Водители» и раскладка. Предыдущие ежедневные копии доступны в списке. Чтобы сохранить несколько ручных копий, скачивайте их как файлы.</p>
 <div class="operations"><select id="slots" aria-label="Сохранённые копии"></select><button class="primary" id="newBackup">Создать копию</button><button id="checkBackup">Сравнить с текущими</button></div>
 <p>Текущие отметки, логи, учётные записи, доступы и подписки в копию не входят. Пропущенные архивные записи без исходной карточки нужно восстановить вручную.</p>
 <div class="operations"><input type="password" id="keyBackup" autocomplete="new-password" placeholder="Пароль файла от 12 символов" aria-label="Пароль файла"><button id="downloadBackup">Скачать зашифрованный файл</button></div>
@@ -134,18 +142,19 @@ article.pending .by:after{content:" · В очереди"}
 <div class="adminBody"><div class="sheet" id="userSheet">
 <div class="top"><h3 id="userCount">Пользователи</h3><input type="search" id="memberSearch" placeholder="Поиск по имени" aria-label="Поиск пользователей"></div>
 <div class="userHead"><span>Имя</span><span>Роль</span><span>Отметки</span><span>Доступ</span></div><div id="users"></div>
-</div><div class="sheet" id="inviteSheet" hidden><div class="top"><div><h3>Приглашения</h3><p>Код для одного человека на 24 часа. После входа у него будет только просмотр. Права выдаются в разделе «Пользователи».</p></div><button id="issue" class="primary">Создать код</button></div>
+</div><div class="sheet" id="inviteSheet" hidden><div class="top"><div><h3>Приглашения</h3><p>Код действует 24 часа и даёт одному человеку роль наблюдателя. После его входа откройте «Пользователи», чтобы выдать права на отметки, логи, примечания или редактирование справочника.</p></div><button id="issue" class="primary">Создать код</button></div>
 <div hidden id="secret"><span id="code"></span><p id="receipt"></p><div class="actions"><button class="link" id="copyCode">Скопировать</button><button class="link" id="hideCode">Скрыть</button></div></div>
 <div id="issued"></div></div></div></div>
 <dialog id="profile" aria-labelledby="editTitle"><form id="editUser">
 <div class="top"><h2 id="editTitle">Права пользователя</h2><button type="button" class="link" id="editCancel">Закрыть</button></div>
 <label class="nameField">Имя<input name="display" aria-label="Отображаемое имя" required maxlength="80"></label>
+<p class="hint" id="accessHint"></p>
 <div class="accessGroup">
 <label><input name="adminAccess" type="checkbox">Администратор</label>
 <label><input name="markAccess" type="checkbox">Разрешить отмечать приход и уход</label>
-<label><input name="logs" type="checkbox">Просмотр логов</label>
+<label><input name="logs" type="checkbox">Просмотр журнала отметок</label>
 <label><input name="directory" type="checkbox">Редактирование справочника</label>
-<label><input name="notes" type="checkbox">Изменение примечаний</label>
+<label><input name="notes" type="checkbox">Добавление и изменение примечаний</label>
 <label><input name="grant" type="checkbox">Назначение администраторов</label>
 <div role="alert" id="editError"></div>
 </div><button id="saveAccess">Сохранить права</button><div class="sessionActions"><button type="button" class="link" id="end">Завершить сеансы</button><button type="button" class="link" id="block">Заблокировать</button></div>
@@ -168,12 +177,13 @@ article.pending .by:after{content:" · В очереди"}
 <div role="alert" id="exitError"></div><button id="exitConfirm">Выйти из аккаунта</button><button type="button" class="link" id="exitCancel">Отмена</button>
 </form></dialog>
 <dialog id="settingsBox" aria-labelledby="prefTitle">
-<div class="top"><h2 id="prefTitle">Настройки</h2><button class="link" id="settingsClose">Закрыть</button></div>
+<div class="top"><h2 id="prefTitle">Уведомления</h2><button class="link" id="settingsClose">Закрыть</button></div>
 <div class="delivery"><div><h3>На этом устройстве</h3><p id="alertState" role="status"></p></div><button class="primary" id="device">Включить на устройстве</button></div>
-<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.8.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.8 · Android 8+</small></span></a><p>Справочник и логи находятся на нижней панели. В меню «⋯» доступны оформление и управление отделом по правам аккаунта. После установки войдите и включите фоновые уведомления во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
+<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.9.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.9 · Android 8+</small></span></a><p>Справочник и логи находятся на нижней панели. В меню «⋯» доступны оформление и управление отделом по правам аккаунта. После установки войдите и включите фоновые уведомления во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
 <div class="prefActions"><h3>Сотрудники <span id="prefCount"></span></h3><button id="allOn">Включить всех</button><button id="allOff">Снять все</button></div>
 <input type="search" id="prefSearch" placeholder="Поиск по имени" aria-label="Поиск сотрудников для уведомлений">
-<div class="prefHead"><span>Сотрудник</span><span>На месте</span><span>Ушли</span></div><div id="prefs"></div>
+<p id="prefStatus" role="status"></p>
+<div class="prefHead"><span>Сотрудник</span><span>Пришёл</span><span>Ушёл</span></div><div id="prefs"></div>
 <p>В 06:00 МСК присутствующие получают статус «Ушёл». При закрытых вкладках сброс сохраняется при следующем подключении. Уведомления о сбросе не отправляются.</p></dialog>
 <dialog id="importBox" aria-labelledby="importTitle"><div class="top"><h2 id="importTitle">Импорт имён</h2><button class="link" id="importClose">Закрыть</button></div>
 <p>По одному имени на строку или в формате «Имя | Звание | Должность | Телефон». Можно вставить столбцы из таблицы. Совпадающие имена будут пропущены, в том числе архивные. Старые отметки не переносятся.</p>
@@ -194,5 +204,5 @@ article.pending .by:after{content:" · В очереди"}
 </div>
 <div id="swatches" hidden role="group" aria-label="Цвет карточки"></div><div class="layoutHint">Перетащите карточку на другую для обмена или в пустую ячейку. Можно выбрать карточку и указать ряд и столбец. Размеры заданы в ячейках.</div>
 <div id="layoutMessage" role="status"></div><div class="boardScroll"><div id="board"></div></div></dialog>
-<script type="module" src="app.js?v=morning2"></script>
+<script type="module" src="app.js?v=2.9"></script>
 </body></html>

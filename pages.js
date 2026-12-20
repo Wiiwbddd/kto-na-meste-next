@@ -1,3 +1,4 @@
+import {canEditNote,visibleNote} from './note.js?v=2.9'
 const $=s=>document.querySelector(s)
 const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
 const groups={people:'Отдел',north:'Северяне',drivers:'Водители'}
@@ -35,15 +36,16 @@ export function pages({A,F,auth,db,locked}){
   const links=[...document.querySelectorAll('nav a')]
   const list=$('#records'), modal=$('#record'),search=$('#search')
   let member=null, route='',group='people', archived=false,people=[],others=[],unsub=()=>{},loading=false,failed=false
+  let syncOpenNote=()=>{}
   const canEdit=()=>!!member&&!locked()&&(member.role==='admin'||member.directory===true)
-  const canNotes=()=>!!member&&!locked()&&(member.role==='admin'||(member.role==='editor'&&member.notes))
+  const canNotes=()=>!locked()&&canEditNote(member)
   function leave(){
     if(route){
       screens[route].hidden=true
       screens[route].dispatchEvent(new Event('leave'))
     }
     unsub();unsub=()=>{};others=[];route=''
-    list.replaceChildren();modal.close()
+    list.replaceChildren();modal.close();syncOpenNote=()=>{}
   }
   function navigate(){
     if(!member)return
@@ -88,7 +90,7 @@ export function pages({A,F,auth,db,locked}){
       const p=r.data(),tr=body.insertRow()
       tr.onclick=e=>{if(!e.target.closest('a'))open(r)}
       for(const [key] of columns){
-        const td=tr.insertCell(),v=p[key]
+        const td=tr.insertCell(),v=key==='note'?visibleNote(p):p[key]
         if(key==='name')td.append(node('button',v))
         else if(key==='phone'&&v&&v.replace(/\D/g,'').length>=5){
           const a=node('a',v)
@@ -107,16 +109,18 @@ export function pages({A,F,auth,db,locked}){
   $('#archive').onclick=()=>{archived=!archived;render()}
   $('#newRecord').onclick=()=>open()
   $('#recordCancel').onclick=()=>modal.close()
+  modal.onclose=()=>{syncOpenNote=()=>{}}
   function open(row){
     const p=row?.data()||{}, area=$('#fields'), err=$('#recordError'), archive=$('#archiveRecord'), save=$('#recordSave')
     const staff=group==='people', edit=canEdit()&&!archived, inputs={}
+    let initialNote=visibleNote(p)
     $('#recordTitle').textContent=groups[group]+' · '+(row?'Карточка':'Новая запись')
     area.replaceChildren();err.textContent=''
     for(const [key,text] of Object.entries(fieldsFor[group])){
       const check=['third','fourth'].includes(key), label=node('label',text), input=node('input')
       input.type=check?'checkbox':key==='phone'?'tel':'text'
       if(check){input.checked=!!p[key];label.className='check';label.prepend(input)}
-      else{input.value=p[key]||'';input.maxLength=key==='name'?80:key==='extra'?1000:200;label.append(input)}
+      else{input.value=key==='note'?initialNote:p[key]||'';input.maxLength=key==='name'?80:key==='extra'?1000:200;label.append(input)}
       input.disabled=key==='note'?!canNotes()||archived:!edit
       input.required=key==='name'
       if(key==='name')input.placeholder='Короткое имя'
@@ -125,13 +129,17 @@ export function pages({A,F,auth,db,locked}){
     archive.hidden=!row||!canEdit()||(staff&&member.role!=='admin')
     archive.textContent=archived?'Восстановить':'В архив'
     save.hidden=!edit&&!(staff&&canNotes()&&!archived)
+    if(staff&&row)syncOpenNote=()=>{
+      const current=people.find(r=>r.id===row.id)
+      if(current&&inputs.note.value===initialNote)initialNote=inputs.note.value=visibleNote(current.data())
+    }
     async function commit(data){
       err.textContent='';save.disabled=archive.disabled=true
       try{
         if(row)await F.runTransaction(db,async tx=>{
           const current=(await tx.get(row.ref)).data()
           if(!current||current.version!==p.version)throw Error('conflict')
-          if(Object.keys(data).some(k=>data[k]!==current[k])){
+          if('noteAt' in data||Object.keys(data).some(k=>data[k]!==current[k])){
             tx.update(row.ref,{...data,version:p.version+1})
             F.audit(tx,row.ref,'archived' in data?data.archived?'archive':'restore':'edit',p.name)
           }
@@ -151,6 +159,10 @@ export function pages({A,F,auth,db,locked}){
       const data={}
       for(const [k,v] of Object.entries(inputs))if(!v.disabled)data[k]=v.type==='checkbox'?v.checked:v.value.trim()
       if(data.name===''){err.textContent='Укажите короткое имя.';return}
+      if('note' in data){
+        if(inputs.note.value===initialNote||data.note===initialNote)delete data.note
+        else data.noteAt=F.serverTimestamp()
+      }
       commit(data)
     }
     modal.showModal()
@@ -175,7 +187,7 @@ export function pages({A,F,auth,db,locked}){
       navigate()
       list.scrollTop=list.scrollLeft=0
     },
-    rows(rows){people=rows;render()},
+    rows(rows){people=rows;if(modal.open)syncOpenNote();render()},
     refresh
   }
 }
