@@ -1,4 +1,4 @@
-const cacheName='kto-next-offline1'
+const cacheName='kto-next-android23'
 const files=['./index.html','./firebase.json','./icon.svg','./manifest.webmanifest','./pages.css?v=palette2',
   './app.js?v=offline1','./activity.js?v=offline1','./offline.js?v=offline1','./day.js',
   './colors.js?v=palette1','./layout.js?v=palette1','./accounts.js?v=access1',
