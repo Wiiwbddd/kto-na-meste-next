@@ -63,7 +63,7 @@ export function activity({db,F,auth}){
     try{
       const data=Object.fromEntries(active.map(r=>[r.id,value]))
       await F.setDoc(F.doc(db,'alerts',id),{choices:data},{merge:true})
-      if(id===uid)state.textContent=value?'Выбраны приход и уход всех сотрудников.':'Все подписки сняты.'
+      if(id===uid)state.textContent=value?'Выбраны «На месте» и «Ушли» всех сотрудников.':'Все подписки сняты.'
     }catch{if(id===uid)state.textContent='Не удалось сохранить выбор.'}
     finally{if(id===uid&&modal.open)render()}
   }
@@ -79,7 +79,7 @@ export function activity({db,F,auth}){
       if(!normalize(row.data().name).includes(normalize(search.value)))continue
       const label=row.data().name, group=text('div','')
       group.append(text('span',label))
-      for(const [bit,action] of [[1,'Приход'],[2,'Уход']]){
+      for(const [bit,action] of [[1,'На месте'],[2,'Ушли']]){
         const box=document.createElement('input')
         box.type='checkbox';box.setAttribute('aria-label',label+' · '+action)
         box.disabled=!loaded;box.checked=!!(choices[row.id]&bit)
@@ -108,7 +108,7 @@ export function activity({db,F,auth}){
     const send=async()=>{
       if(gen!==generation||localStorage.getItem(key)===p.eventId||!notify(choices[id],p))return
       localStorage.setItem(key,p.eventId)
-      const body=(p.present?'Пришёл':'Ушёл')+' · '+clock.format(p.changedAt.toDate())+' МСК'
+      const body=(p.present?'На месте':'Ушли')+' · '+clock.format(p.changedAt.toDate())+' МСК'
       $('#toast').textContent=p.name+' · '+body
       clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#toast').textContent='',7000)
       if(enabled())try{await show(p.name,body,p.eventId)}catch{state.textContent='Ошибка системного уведомления.'}
@@ -134,7 +134,7 @@ export function activity({db,F,auth}){
     clearTimeout(resetTimer)
     if(!uid)return
     const now=Date.now(),gen=generation
-    const todo=rows.filter(r=>!r.metadata.hasPendingWrites&&stale(r.data(),now)&&!running.has(r.id))
+    const todo=rows.filter(r=>!r.metadata.fromCache&&!r.metadata.hasPendingWrites&&stale(r.data(),now)&&!running.has(r.id))
     if(navigator.onLine&&now>=retryAt&&todo.length){
       // Stagger reset attempts across connected devices and bound parallel transactions.
       if(!deadline)deadline=now+Math.floor(Math.random()*3500)
@@ -151,7 +151,7 @@ export function activity({db,F,auth}){
     }
     const waiting=rows.some(r=>stale(r.data()))
     if(!waiting)deadline=0
-    $('#syncStatus').textContent=!navigator.onLine?'Нет сети · Отметки временно недоступны':waiting?'Синхронизация утреннего сброса…':''
+    $('#syncStatus').textContent=navigator.onLine&&todo.length?'Синхронизация утреннего сброса…':''
     clearTimeout(resetTimer)
     resetTimer=setTimeout(sweep,Math.max(300,Math.min(waiting&&navigator.onLine&&now>=retryAt?800:60000,cutoff()+86400000-Date.now()+100)))
   }

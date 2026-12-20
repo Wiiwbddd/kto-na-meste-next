@@ -62,20 +62,25 @@ dialog select{font:inherit;background:var(--bg);color:var(--ink);border:1px soli
 #login{gap:12px}
 nav{gap:5px}header{gap:1.8vw}
 @media(max-width:1150px){header{flex-wrap:wrap;height:auto;padding-block:10px}nav{width:100%;order:3}main{height:auto;grid-auto-rows:66px}}
+#queueStatus:not(:empty),#queueError:not(:empty){text-align:center;padding:10px;background:#ff980030;font-size:14px}
+#queueError:not(:empty){background:#ee554435}
+article.pending{outline:2px dashed #e29523;outline-offset:-3px}
+article.pending b:before{content:"◷ ";color:#cb8010}
+article.pending .by:after{content:" · В очереди"}
 </style><link rel="stylesheet" href="pages.css?v=palette2">
 <body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Кто на месте</strong>
 <nav aria-label="Разделы" hidden><a href="#dept">Отдел</a><a href="#info">Информация</a><a id="logs" hidden href="#logs">Логи</a><a id="admin" hidden href="#admin">Админ</a></nav>
 <aside><div class="group" role="group" aria-label="Оформление">
 <button id="light" title="Светлая тема" aria-label="Светлая тема"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
 <button id="dark" title="Тёмная тема" aria-label="Тёмная тема"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg></button></div>
-<button id="settings" title="Настройки" aria-label="Настройки" hidden><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4M3 12h2m4 0h12"/><circle cx="11" cy="6" r="2"/><circle cx="7" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg></button><button id="full" title="Полный экран" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button><button id="activate" hidden>Ввести код</button><button id="logout" hidden title="Выйти из аккаунта"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Выйти</button></aside></header><div id="syncStatus" role="status"></div><div id="toast" role="status"></div>
+<button id="settings" title="Настройки" aria-label="Настройки" hidden><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4M3 12h2m4 0h12"/><circle cx="11" cy="6" r="2"/><circle cx="7" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg></button><button id="full" title="Полный экран" aria-label="Полный экран"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button><button id="activate" hidden>Ввести код</button><button id="logout" hidden title="Выйти из аккаунта"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Выйти</button></aside></header><div id="queueStatus" role="status"></div><div id="queueError" role="alert"></div><div id="syncStatus" role="status"></div><div id="toast" role="status"></div>
 <div id="deptPage" hidden><section hidden><h1>Отдел</h1><span id="here"></span><span id="away"></span><time></time><button id="view" hidden aria-pressed="false">Только просмотр</button></section><div id="tools" hidden><input type="search" id="findStaff" aria-label="Поиск по фамилии" placeholder="Поиск по фамилии или телефону"><div class="group" id="modes"><button aria-pressed="true" data-mode="all">Все</button><button aria-pressed="false" data-mode="true">На месте</button><button aria-pressed="false" data-mode="false">Ушли</button></div><button id="density"></button><button id="layoutOpen" hidden>Раскладка</button></div><p hidden id="noMatch" role="status">Никого не найдено</p><main hidden></main><div id="empty" class="empty" hidden><svg viewBox="0 0 48 48"><circle cx="18" cy="16" r="8"/><path d="M4 39v-3q0-10 14-10t14 10v3M32 10q11 6 0 13M37 28q8 3 7 11"/></svg><h2>В отделе пока нет сотрудников</h2><p></p></div></div>
 
 <form id="login" hidden><h1>Вход в отдел</h1>
 <input type="email" placeholder="Электронная почта" autocomplete="username" required>
 <input type="password" placeholder="Пароль" autocomplete="current-password" required>
 <button>Войти</button><button type="button" class="link" id="register">Регистрация по приглашению</button><button type="button" class="link" id="reset">Забыли пароль?</button>
-<a class="apkDownload" href="./KtoNaMeste-2.1.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.1</small></span></a></form>
+<a class="apkDownload" href="./KtoNaMeste-2.2.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.2</small></span></a></form>
 <p id="msg" role="status">Подключение…</p>
 <div hidden class="page" id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2></div>
 <p>Время по Москве</p><div id="entries"></div><button class="link" id="moreLogs" hidden>Показать ещё</button></div>
@@ -136,10 +141,10 @@ nav{gap:5px}header{gap:1.8vw}
 <dialog id="settingsBox" aria-labelledby="prefTitle">
 <div class="top"><h2 id="prefTitle">Настройки</h2><button class="link" id="settingsClose">Закрыть</button></div>
 <div class="delivery"><div><h3>На этом устройстве</h3><p id="alertState" role="status"></p></div><button class="primary" id="device">Включить на устройстве</button></div>
-<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.1.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.1 · Android 8+</small></span></a><p>В приложении есть отметки и фоновые уведомления. После установки войдите и включите их во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
+<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.2.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.2 · Android 8+</small></span></a><p>В приложении есть отметки и фоновые уведомления. После установки войдите и включите их во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
 <div class="prefActions"><h3>Сотрудники <span id="prefCount"></span></h3><button id="allOn">Включить всех</button><button id="allOff">Снять все</button></div>
 <input type="search" id="prefSearch" placeholder="Поиск по имени" aria-label="Поиск сотрудников для уведомлений">
-<div class="prefHead"><span>Сотрудник</span><span>Приход</span><span>Уход</span></div><div id="prefs"></div>
+<div class="prefHead"><span>Сотрудник</span><span>На месте</span><span>Ушли</span></div><div id="prefs"></div>
 <p>В 06:00 МСК присутствующие получают статус «Ушёл». При закрытых вкладках сброс сохраняется при следующем подключении. Уведомления о сбросе не отправляются.</p></dialog>
 <dialog id="importBox" aria-labelledby="importTitle"><div class="top"><h2 id="importTitle">Импорт имён</h2><button class="link" id="importClose">Закрыть</button></div>
 <p>По одному имени на строку или в формате «Имя | Звание | Должность | Телефон». Можно вставить столбцы из таблицы. Совпадающие имена будут пропущены, в том числе архивные. Старые отметки не переносятся.</p>
@@ -160,5 +165,5 @@ nav{gap:5px}header{gap:1.8vw}
 </div>
 <div id="swatches" hidden role="group" aria-label="Цвет карточки"></div><div class="layoutHint">Перетащите карточку на другую для обмена или в пустую ячейку. Можно выбрать карточку и указать ряд и столбец. Размеры заданы в ячейках.</div>
 <div id="layoutMessage" role="status"></div><div class="boardScroll"><div id="board"></div></div></dialog>
-<script type="module" src="app.js?v=palette1"></script>
+<script type="module" src="app.js?v=offline1"></script>
 </body></html>

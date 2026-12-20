@@ -1,6 +1,7 @@
 import {jobColor} from './colors.js?v=palette1'
 import {layout} from './layout.js?v=palette1'
-import {activity} from './activity.js?v=access1'
+import {activity} from './activity.js?v=offline1'
+import {outbox,project} from './offline.js?v=offline1'
 import {stale} from './day.js'
 import {accounts} from './accounts.js?v=access1'
 import {pages} from './pages.js?v=access1'
@@ -36,7 +37,7 @@ async function connect(){
   const config=await cfg.json()
   const sdk=name=>import('https://www.gstatic.com/firebasejs/10.12.2/firebase-'+name+'.js')
   const [core,A,F]=await Promise.all(['app','auth','firestore'].map(sdk))
-  const app=core.initializeApp(config), auth=A.getAuth(app), db=F.getFirestore(app)
+  const app=core.initializeApp(config), auth=A.getAuth(app), db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})
   const form=$('form'), grid=$('main')
   let mode='all',compact=localStorage.getItem('compact')==='yes'
   const search=$('#findStaff'),density=$('#density')
@@ -104,7 +105,7 @@ async function connect(){
     const p=row.data(),list=$('#summaryFields')
     $('#heading').textContent=p.name
     list.replaceChildren()
-    const stamp=label(p.changedAt?.toMillis(),p.present,Date.now(),true,p.resetAt?.isEqual(p.changedAt))
+    const stamp=label(p.changedAt?.toMillis(),p.present,Date.now(),true,p.changedAt&&p.resetAt?.isEqual(p.changedAt))
     for(const [key,value] of [['ФИО',p.fullName],['Звание',p.rank],['Должность и доп. информация',p.extra],['Телефон',p.phone],['Последняя отметка',stamp],['Примечание',p.note]]){
       if(!value)continue
       const dt=document.createElement('dt'),dd=document.createElement('dd')
@@ -137,6 +138,10 @@ async function connect(){
         const action=e.reset?'Сброс':e.cancelled?'Отмена '+(e.to?'ухода':'прихода'):e.to?'Приход':'Уход'
         item.textContent=e.name+' · '+action+(cancelled.has(row.id)?' (отменено)':'')
         info.textContent=(e.at?clock.format(e.at.toDate()):'Сохранение…')+' · '+(e.reset?'Система':e.author===auth.currentUser?.uid?'Вы':e.author)
+        if(e.localAt){
+          item.textContent+=' · Отложено '+clock.format(e.localAt.toDate())+(e.reversedAt?' · Отменено '+clock.format(e.reversedAt.toDate()):'')
+          info.textContent='Доставлено '+info.textContent
+        }
         item.append(info); entries.append(item)
       }
     },()=>{entries.textContent='Журнал недоступен'})
@@ -148,13 +153,22 @@ async function connect(){
     mode="all";search.value="";authors.clear()
     form.hidden=!!user
     grid.hidden=$('section').hidden=true
-    if(!user)return
+    if(!user){localStorage.removeItem('dept.session');return}
+    const saved=JSON.parse(localStorage.getItem('dept.session')||'{}')
     let token
-    try{token=await user.getIdTokenResult()}catch{msg('Не удалось проверить сеанс. Войдите заново.');return}
+    try{token=await user.getIdTokenResult()}catch{
+      if(saved.uid!==user.uid){msg('Для первого входа подключитесь к сети.');return}
+      token={claims:{auth_time:saved.at}}
+    }
     if(auth.currentUser!==user)return
     let lastProfile
     const unsub=F.onSnapshot(F.doc(db,'members',user.uid),{includeMetadataChanges:true},profile=>{
       if(profile.metadata.hasPendingWrites||auth.currentUser!==user)return
+      if(profile.metadata.fromCache&&(saved.uid!==user.uid||saved.at!==token.claims.auth_time||!profile.exists()))return
+      if(!profile.metadata.fromCache&&profile.exists()){
+        saved.uid=user.uid;saved.at=token.claims.auth_time
+        localStorage.setItem('dept.session',JSON.stringify(saved))
+      }
       const fingerprint=JSON.stringify(profile.data()??null)
       if(lastProfile===fingerprint)return
       lastProfile=fingerprint
@@ -180,17 +194,28 @@ async function connect(){
       view.hidden=role==='viewer'
       logs.hidden=!canLog
       ui.start(m);daily.start(m);editor.start()
-      stopPeople=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),{includeMetadataChanges:true},snap=>{
+      let docs=[]
+      const queue=outbox({F,db,user,auth,paint,role,clock})
+      function paint(items){
+        const rows=docs.map(row=>{
+          const p=row.data(),state=project(p,items.filter(e=>e.id===row.id))
+          if(!state.last&&!stale(p))return row
+          const data={...p,...state,pending:!!state.last,
+            changedAt:state.last?F.Timestamp.fromMillis(state.last.at):null,
+            changedBy:state.last?user.uid:'system',undo:false}
+          return {id:row.id,ref:row.ref,data:()=>data,source:row}
+        })
         grid.hidden=$('section').hidden=false
         grid.replaceChildren()
         let count=0
-        ui.rows(snap.docs);daily.update(snap.docs)
-        const active=snap.docs.filter(r=>!r.data().archived)
+        ui.rows(rows)
+        const active=rows.filter(r=>!r.data().archived)
         for(const row of active){
           const p=row.data(), card=document.createElement('article')
           if(p.present)count++
           card.innerHTML='<div><button class="details"><b></b><span class="job"></span></button><a class="call"></a><button class="when"><span class="by"></span><time></time></button></div><button role="switch"></button><button class="memo"></button>'
           card.dataset.key=row.id
+          if(p.pending){card.classList.add('pending');card.title='Ожидает отправки'}
           card.dataset.present=String(p.present)
           card.lookup=fold([p.name,p.fullName,p.rank,p.extra,p.phone].join(' '))
           card.number=(p.phone||'').replace(/\D/g,'')
@@ -212,7 +237,7 @@ async function connect(){
           const time=card.querySelector('time'), at=p.changedAt?.toMillis()
           time.dataset.at=at??''
           time.dataset.present=p.present
-          const isReset=!!p.resetAt&&p.resetAt.isEqual(p.changedAt)
+          const isReset=!!p.changedAt&&!!p.resetAt&&p.resetAt.isEqual(p.changedAt)
           time.dataset.reset=!!isReset
           time.textContent=label(at,p.present,Date.now(),false,isReset)
           time.title=label(at,p.present,Date.now(),true,isReset)
@@ -227,9 +252,9 @@ async function connect(){
           toggle.setAttribute('aria-label',p.name+' на месте')
           toggle.setAttribute('aria-checked',String(!!p.present))
           toggle.onclick=async()=>{
-            if(stale(p)||!navigator.onLine){msg('Дождитесь подключения и утреннего сброса.');return}
+            const ref=F.doc(F.collection(db,'events')),at=Date.now()
+            if(queue.pending()||row.source){queue.add(row.source||row,ref.id,at);return}
             toggle.disabled=true
-            const ref=F.doc(F.collection(db,'events'))
             try{
               await F.runTransaction(db,async tx=>{
                 const current=(await tx.get(row.ref)).data()
@@ -240,6 +265,7 @@ async function connect(){
                   from:current.present,to:next.present,cancelled:next.undo?current.eventId:null})
               })
             }catch(err){
+              if(['unavailable','deadline-exceeded'].includes(err.code)){queue.add(row,ref.id,at);return}
               msg(err.message==='conflict'?'Карточку уже изменили. Проверьте текущий статус.':'Отметка не сохранена. Проверьте связь, время и статус.')
             }
             finally{toggle.disabled=locked}
@@ -250,12 +276,16 @@ async function connect(){
         updateAuthors();editor.render();filter()
         $('#here').textContent='На месте '+count+' из '+active.length
         $('#away').textContent='Ушли '+(active.length-count)
-        msg(''); $('#empty').hidden=!!active.length
+        $('#empty').hidden=!!active.length
+      }
+      const detach=F.onSnapshot(F.query(F.collection(db,'people'),F.orderBy('position')),{includeMetadataChanges:true},snap=>{
+        docs=snap.docs;msg('');daily.update(docs);queue.snapshot(snap)
       },err=>{
         if(err.code==='permission-denied'){denied();return}
         grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=true)
         msg(err.code==='resource-exhausted'?'Квота Firebase исчерпана. Отметки остановлены, данные могут устареть.':'Нет синхронизации. Обновите страницу для повторного подключения.')
       })
+      stopPeople=()=>{detach();queue.stop()}
     },denied)
     let stopPeople=()=>{},stopAuthors=()=>{}
     function denied(){editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}

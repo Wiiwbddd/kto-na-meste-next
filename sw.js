@@ -1,9 +1,31 @@
-self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()))
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()))
+const cacheName='kto-next-offline1'
+const files=['./index.html','./firebase.json','./icon.svg','./manifest.webmanifest','./pages.css?v=palette2',
+  './app.js?v=offline1','./activity.js?v=offline1','./offline.js?v=offline1','./day.js',
+  './colors.js?v=palette1','./layout.js?v=palette1','./accounts.js?v=access1',
+  './pages.js?v=access1','./mark.js?v=morning1','./time.js?v=morning1',
+  ...['app','auth','firestore'].map(n=>'https://www.gstatic.com/firebasejs/10.12.2/firebase-'+n+'.js')]
+const urls=new Set(files.map(x=>new URL(x,self.registration.scope).href))
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const cache=await caches.open(cacheName)
+  await cache.addAll(files.map(x=>new Request(new URL(x,self.registration.scope),{cache:'reload',mode:'cors'})))
+  await self.skipWaiting()
+})()))
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key.startsWith('kto-next-')&&key!==cacheName)await caches.delete(key)
+  await self.clients.claim()
+})()))
 self.addEventListener('fetch',event=>{
-  if(event.request.mode==='navigate') event.respondWith(fetch(event.request).catch(()=>new Response(
-    '<meta charset="utf-8"><meta name="viewport" content="width=device-width"><h2>Нет связи с отделом</h2><p>Проверьте интернет и обновите страницу.</p><a href="./">Повторить</a>',
-    {headers:{'Content-Type':'text/html;charset=UTF-8'}})))
+  const req=event.request,u=new URL(req.url)
+  if(req.method!=='GET')return
+  const page=req.mode==='navigate'&&[self.registration.scope,self.registration.scope+'index.html'].includes(u.origin+u.pathname)
+  if(!page&&!urls.has(req.url))return
+  event.respondWith((async()=>{
+    const cache=await caches.open(cacheName)
+    const fallback=await cache.match(page?'./index.html':req.url)
+    if(!page&&fallback)return fallback
+    try{const response=await fetch(req);return response.ok||!fallback?response:fallback}
+    catch(e){if(fallback)return fallback;throw e}
+  })())
 })
 self.addEventListener('notificationclick',event=>{
   event.notification.close()
