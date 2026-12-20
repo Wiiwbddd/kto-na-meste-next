@@ -180,7 +180,9 @@ export function activity({db,F,auth}){
       for(const [i,name] of names.entries()){
         const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(normalize(name)))
         const key=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
-        batch.set(F.doc(db,'people','imp_'+key),{name,...snapshot.get(name),position:now+i,present:false,version:0})
+        const ref=F.doc(db,'people','imp_'+key)
+        if(!i)F.audit(batch,ref,'import','Сотрудников · '+names.length)
+        batch.set(ref,{name,...snapshot.get(name),position:now+i,present:false,version:0})
       }
       await batch.commit()
       raw.value='';result.textContent='Добавлено в отдел — '+names.length+'.'

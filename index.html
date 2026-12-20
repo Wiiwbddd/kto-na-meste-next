@@ -67,6 +67,16 @@ nav{gap:5px}header{gap:1.8vw}
 article.pending{outline:2px dashed #e29523;outline-offset:-3px}
 article.pending b:before{content:"◷ ";color:#cb8010}
 article.pending .by:after{content:" · В очереди"}
+.operations{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:15px 0}
+.operations label{display:flex;align-items:center;gap:8px;min-width:0}
+.operations :is(select,input,button){border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;width:auto;max-width:100%;height:42px;padding:0 12px}
+.operations input[type=search]{flex:1;min-width:165px}
+.opsbox summary{font-weight:600;cursor:pointer;font-size:16px}
+.opsbox{margin:12px 0}.opsbox a{color:var(--blue)}.opsbox pre{white-space:pre-wrap;max-height:200px;overflow:auto}
+.opsbox .operations :is(input,button,select){background:var(--control)}
+.operations input[type=file]{padding:10px}
+.operations button.primary{background:#0866d6;color:white}
+#entries small{display:block;color:var(--muted);margin-top:5px}
 </style><link rel="stylesheet" href="pages.css?v=palette2">
 <body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Кто на месте</strong>
 <nav aria-label="Разделы" hidden><a href="#dept">Отдел</a><a href="#info">Информация</a><a id="logs" hidden href="#logs">Логи</a><a id="admin" hidden href="#admin">Админ</a></nav>
@@ -80,10 +90,18 @@ article.pending .by:after{content:" · В очереди"}
 <input type="email" placeholder="Электронная почта" autocomplete="username" required>
 <input type="password" placeholder="Пароль" autocomplete="current-password" required>
 <button>Войти</button><button type="button" class="link" id="register">Регистрация по приглашению</button><button type="button" class="link" id="reset">Забыли пароль?</button>
-<a class="apkDownload" href="./KtoNaMeste-2.3.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.3</small></span></a></form>
+<a class="apkDownload" href="./KtoNaMeste-2.4.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.4</small></span></a></form>
 <p id="msg" role="status">Подключение…</p>
 <div hidden class="page" id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2></div>
-<p>Время по Москве</p><div id="entries"></div><button class="link" id="moreLogs" hidden>Показать ещё</button></div>
+<div class="operations">
+<select id="logKind" aria-label="Журнал" hidden><option value="events">Отметки</option><option value="audit">Администрирование</option></select>
+<label>С <input type="date" id="logFrom"></label><label>По <input type="date" id="logTo"></label>
+<button class="primary" id="logApply">Применить даты</button><button class="link" id="logClear">Сбросить</button>
+</div><div class="operations">
+<input type="search" placeholder="Сотрудник или объект" aria-label="Сотрудник или объект" id="logPerson">
+<input type="search" placeholder="Автор" aria-label="Автор" id="logAuthor">
+<select aria-label="Действие" id="logAction"></select></div>
+<p>По дате записи в журнале · Москва</p><p id="logStatus" role="status"></p><div id="entries"></div><button class="link" id="moreLogs" hidden>Показать ещё</button></div>
 <dialog id="card" aria-labelledby="heading">
 <h2 id="heading"></h2><dl id="summaryFields"></dl>
 <div class="actions"><button type="button" class="link" id="toDirectory">В «Информацию»</button>
@@ -101,6 +119,18 @@ article.pending .by:after{content:" · В очереди"}
 <div hidden class="page" id="panel" aria-labelledby="adminTitle">
 <div class="top"><h2 id="adminTitle">Администрирование</h2><button class="link" id="importOpen" hidden>Импорт сотрудников</button></div>
 <div role="alert" id="adminError"></div>
+<details class="sheet opsbox"><summary>Расход Firebase</summary>
+<p id="sessionUsage"></p><p>Оценка вкладки не учитывает другие устройства, проверки правил и часть повторных чтений. Лимиты проекта на сутки — 50 000 чтений, 20 000 записей, 20 000 удалений. Сброс около полуночи по тихоокеанскому времени.</p>
+<a target="_blank" rel="noopener" href="https://console.firebase.google.com/project/kto-na-meste-next/firestore/databases/-default-/usage/prev-24h">Открыть фактический расход проекта в Firebase ↗</a>
+<p>Введите показания за квотные сутки для оценки. Последние 24 часа могут включать части двух суток.</p>
+<div id="showQuota" class="operations"><label>Чтения <input type="number" min="0" placeholder="0" id="projectReads"></label><label>Записи <input type="number" min="0" placeholder="0" id="projectWrites"></label><strong id="quotaResult"></strong></div></details>
+<details hidden id="vault" class="sheet opsbox"><summary>Резервные копии · Только владелец</summary>
+<p>Отдел, включая архив, «Северяне», «Водители» и раскладка. Семь дневных слотов в Firebase и одна ручная копия. Автосохранение при открытом сайте владельца раз в день по Москве. Для отдельной копии скачайте файл.</p>
+<div class="operations"><select id="slots" aria-label="Сохранённые копии"></select><button class="primary" id="newBackup">Создать копию</button><button id="checkBackup">Сравнить с текущими</button></div>
+<p>Текущие отметки, логи, учётные записи, доступы и подписки в копию не входят. Пропущенные архивные записи без исходной карточки нужно восстановить вручную.</p>
+<div class="operations"><input type="password" id="keyBackup" autocomplete="new-password" placeholder="Пароль файла от 12 символов" aria-label="Пароль файла"><button id="downloadBackup">Скачать зашифрованный файл</button></div>
+<div class="operations"><input type="file" id="backupFile" accept=".knm" aria-label="Файл копии"><button id="loadBackup">Сравнить из файла</button></div>
+<p id="vaultStatus" role="status"></p><pre id="preview"></pre><button class="primary" hidden id="recover">Восстановить показанные записи</button></details>
 <div class="adminNav"><button id="userTab" aria-pressed="true">Пользователи</button><button id="inviteTab" aria-pressed="false">Приглашения</button></div>
 <div class="adminBody"><div class="sheet" id="userSheet">
 <div class="top"><h3 id="userCount">Пользователи</h3><input type="search" id="memberSearch" placeholder="Поиск по имени" aria-label="Поиск пользователей"></div>
@@ -141,7 +171,7 @@ article.pending .by:after{content:" · В очереди"}
 <dialog id="settingsBox" aria-labelledby="prefTitle">
 <div class="top"><h2 id="prefTitle">Настройки</h2><button class="link" id="settingsClose">Закрыть</button></div>
 <div class="delivery"><div><h3>На этом устройстве</h3><p id="alertState" role="status"></p></div><button class="primary" id="device">Включить на устройстве</button></div>
-<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.3.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.3 · Android 8+</small></span></a><p>Справочник, логи и управление отделом доступны в меню «Разделы» по правам аккаунта. После установки войдите и включите фоновые уведомления во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
+<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.4.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.4 · Android 8+</small></span></a><p>Справочник, логи и управление отделом доступны в меню «Разделы» по правам аккаунта. После установки войдите и включите фоновые уведомления во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
 <div class="prefActions"><h3>Сотрудники <span id="prefCount"></span></h3><button id="allOn">Включить всех</button><button id="allOff">Снять все</button></div>
 <input type="search" id="prefSearch" placeholder="Поиск по имени" aria-label="Поиск сотрудников для уведомлений">
 <div class="prefHead"><span>Сотрудник</span><span>На месте</span><span>Ушли</span></div><div id="prefs"></div>
@@ -165,5 +195,5 @@ article.pending .by:after{content:" · В очереди"}
 </div>
 <div id="swatches" hidden role="group" aria-label="Цвет карточки"></div><div class="layoutHint">Перетащите карточку на другую для обмена или в пустую ячейку. Можно выбрать карточку и указать ряд и столбец. Размеры заданы в ячейках.</div>
 <div id="layoutMessage" role="status"></div><div class="boardScroll"><div id="board"></div></div></dialog>
-<script type="module" src="app.js?v=offline1"></script>
+<script type="module" src="app.js?v=ops1"></script>
 </body></html>

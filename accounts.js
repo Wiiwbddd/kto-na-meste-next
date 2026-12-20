@@ -112,6 +112,8 @@ export function accounts({A,F,auth,db}){
           const fresh=(await tx.get(m.ref)).data()
           if(!fresh||['role','logs','notes','grant','blocked','directory','name'].some(k=>fresh[k]!==m[k]))throw Error()
           tx.update(m.ref,data)
+          if(Object.keys(data).some(k=>data[k]!==fresh[k]))
+            F.audit(tx,m.ref,'blocked' in data?data.blocked?'block':'unblock':data.name?'permissions':'sessions',m.name)
         })
         profile.close()
       }catch{result.textContent='Не удалось сохранить. Откройте актуальную карточку и проверьте права.'}
@@ -142,7 +144,7 @@ export function accounts({A,F,auth,db}){
       info.append(el('small',active?'До '+format(end)+' МСК':i.state==='used'?'Использовано · '+(user?.name||format(i.usedAt?.toMillis())):i.state==='revoked'?'Отозвано':'Срок истёк'))
       row.append(info)
       if(active)row.append(action('Отозвать',async()=>{
-        await F.updateDoc(i.ref,{state:'revoked'})
+        const b=F.writeBatch(db);b.update(i.ref,{state:'revoked'});F.audit(b,i.ref,'revoke','Код '+i.id.slice(0,6));await b.commit()
         if($('#secret').dataset.key===i.id){$('#secret').hidden=true;$('#code').textContent=''}
       }))
       list.append(row)
@@ -157,7 +159,7 @@ export function accounts({A,F,auth,db}){
       const code=hex(crypto.getRandomValues(new Uint8Array(16)))
       const id=await hash(await hash(code))
       const role='viewer'
-      await F.setDoc(F.doc(db,'invites',id),{by:auth.currentUser.uid,role,created:F.serverTimestamp(),state:'open'})
+      await F.create(F.doc(db,'invites',id),{by:auth.currentUser.uid,role,created:F.serverTimestamp(),state:'open'},'invite','Код '+id.slice(0,6))
       if(panel.hidden)return
       $('#secret').hidden=false
       $('#secret').dataset.key=id

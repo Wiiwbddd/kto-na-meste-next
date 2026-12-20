@@ -39,7 +39,7 @@ export function outbox({F,db,user,auth,paint,role,clock}){
       queue.length?'Ожидают отправки '+queue.length:''].filter(Boolean).join(' · ')
     paint(queue)
   }
-  async function send(e){
+  async function send(e,authorName){
     return F.runTransaction(db,async tx=>{
       const ref=F.doc(db,'people',e.id),p=(await tx.get(ref)).data()
       if(!current())throw Error('session')
@@ -48,7 +48,7 @@ export function outbox({F,db,user,auth,paint,role,clock}){
       const localAt=F.Timestamp.fromMillis(e.at)
       if(result==='apply')tx.update(ref,{present:!e.from,changedBy:user.uid,changedAt:localAt,
         eventId:e.key,version:e.version+1,priorAt:p.changedAt??null,undo:false})
-      tx.set(F.doc(db,'events',e.key),{person:e.id,name:p.name,author:user.uid,
+      tx.set(F.doc(db,'events',e.key),{person:e.id,name:p.name,author:user.uid,authorName,
         at:F.serverTimestamp(),localAt,from:e.from,to:!e.from,cancelled:null,
         ...(e.reverse?{reversedAt:F.Timestamp.fromMillis(e.reverse)}:{})})
       return 'sent'
@@ -71,7 +71,7 @@ export function outbox({F,db,user,auth,paint,role,clock}){
       if(!e)break
       sending=e.id
       let result
-      try{result=await send(e)}
+      try{result=await send(e,m.name||'')}
       catch(err){
         if(err.code!=='permission-denied')throw err
         result='Сервер отклонил отметку. Проверьте права и время устройства.'

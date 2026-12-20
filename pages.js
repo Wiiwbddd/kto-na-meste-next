@@ -131,9 +131,12 @@ export function pages({A,F,auth,db,locked}){
         if(row)await F.runTransaction(db,async tx=>{
           const current=(await tx.get(row.ref)).data()
           if(!current||current.version!==p.version)throw Error('conflict')
-          if(Object.keys(data).some(k=>data[k]!==current[k]))tx.update(row.ref,{...data,version:p.version+1})
+          if(Object.keys(data).some(k=>data[k]!==current[k])){
+            tx.update(row.ref,{...data,version:p.version+1})
+            F.audit(tx,row.ref,'archived' in data?data.archived?'archive':'restore':'edit',p.name)
+          }
         })
-        else await F.addDoc(F.collection(db,staff?'people':'contacts'),{...data,version:0,...(staff?{position:Date.now(),present:false}:{group})})
+        else await F.create(F.doc(F.collection(db,staff?'people':'contacts')),{...data,version:0,...(staff?{position:Date.now(),present:false}:{group})},'create',data.name)
         modal.close()
       }catch(e){err.textContent=e.message==='conflict'?'Запись изменилась. Откройте её заново.':'Не удалось сохранить. Проверьте права и соединение.'}
       finally{save.disabled=archive.disabled=false}

@@ -1,8 +1,8 @@
-const cacheName='kto-next-android23'
-const files=['./index.html','./firebase.json','./icon.svg','./manifest.webmanifest','./pages.css?v=palette2',
-  './app.js?v=offline1','./activity.js?v=offline1','./offline.js?v=offline1','./day.js',
-  './colors.js?v=palette1','./layout.js?v=palette1','./accounts.js?v=access1',
-  './pages.js?v=access1','./mark.js?v=morning1','./time.js?v=morning1',
+const cacheName='kto-next-ops1'
+const files=['./ops.js?v=ops1','./backup.js?v=ops1','./index.html','./firebase.json','./icon.svg','./manifest.webmanifest','./pages.css?v=palette2',
+  './app.js?v=ops1','./activity.js?v=ops1','./offline.js?v=ops1','./day.js',
+  './colors.js?v=palette1','./layout.js?v=ops1','./accounts.js?v=ops1',
+  './pages.js?v=ops1','./mark.js?v=morning1','./time.js?v=morning1',
   ...['app','auth','firestore'].map(n=>'https://www.gstatic.com/firebasejs/10.12.2/firebase-'+n+'.js')]
 const urls=new Set(files.map(x=>new URL(x,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil((async()=>{

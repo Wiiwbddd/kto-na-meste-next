@@ -1,10 +1,12 @@
+import {monitor,journal} from './ops.js?v=ops1'
+import {vault} from './backup.js?v=ops1'
 import {jobColor} from './colors.js?v=palette1'
-import {layout} from './layout.js?v=palette1'
-import {activity} from './activity.js?v=offline1'
-import {outbox,project} from './offline.js?v=offline1'
+import {layout} from './layout.js?v=ops1'
+import {activity} from './activity.js?v=ops1'
+import {outbox,project} from './offline.js?v=ops1'
 import {stale} from './day.js'
-import {accounts} from './accounts.js?v=access1'
-import {pages} from './pages.js?v=access1'
+import {accounts} from './accounts.js?v=ops1'
+import {pages} from './pages.js?v=ops1'
 import {mark} from './mark.js?v=morning1'
 import {label} from './time.js?v=morning1'
 function refresh(){
@@ -36,8 +38,8 @@ async function connect(){
   if(!cfg.ok) throw Error()
   const config=await cfg.json()
   const sdk=name=>import('https://www.gstatic.com/firebasejs/10.12.2/firebase-'+name+'.js')
-  const [core,A,F]=await Promise.all(['app','auth','firestore'].map(sdk))
-  const app=core.initializeApp(config), auth=A.getAuth(app), db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})
+  const [core,A,S]=await Promise.all(['app','auth','firestore'].map(sdk))
+  const app=core.initializeApp(config), auth=A.getAuth(app), F=monitor(S,auth), db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})
   const form=$('form'), grid=$('main')
   let mode='all',compact=localStorage.getItem('compact')==='yes'
   const search=$('#findStaff'),density=$('#density')
@@ -115,40 +117,12 @@ async function connect(){
     dialog.showModal()
   }
   dialog.onclose=()=>{$('#summaryFields').replaceChildren();$('#heading').textContent='';$('#toDirectory').onclick=null}
-  const logs=$('#logs'), history=$('#history'), entries=$('#entries')
-  const more=$('#moreLogs')
-  let stopLog=()=>{},logLimit=25
-  more.onclick=()=>{logLimit+=25;closeLog();history.dispatchEvent(new Event('enter'))}
-  function closeLog(){
-    stopLog();more.hidden=true; entries.replaceChildren()
-  }
-  history.addEventListener('leave',()=>{logLimit=25;closeLog()})
-  history.addEventListener('enter',()=>{
-    if(!canLog)return
-    entries.textContent='Загрузка…'
-
-    const q=F.query(F.collection(db,'events'),F.orderBy('at','desc'),F.limit(logLimit))
-    stopLog=F.onSnapshot(q,events=>{
-      entries.replaceChildren()
-      more.hidden=events.size<logLimit||logLimit>=100
-      if(events.empty)entries.textContent='Отметок пока нет'
-      const cancelled=new Set(events.docs.map(d=>d.data().cancelled))
-      for(const row of events.docs){
-        const e=row.data(), item=document.createElement('div'), info=document.createElement('small')
-        const action=e.reset?'Сброс':e.cancelled?'Отмена '+(e.to?'ухода':'прихода'):e.to?'Приход':'Уход'
-        item.textContent=e.name+' · '+action+(cancelled.has(row.id)?' (отменено)':'')
-        info.textContent=(e.at?clock.format(e.at.toDate()):'Сохранение…')+' · '+(e.reset?'Система':e.author===auth.currentUser?.uid?'Вы':e.author)
-        if(e.localAt){
-          item.textContent+=' · Отложено '+clock.format(e.localAt.toDate())+(e.reversedAt?' · Отменено '+clock.format(e.reversedAt.toDate()):'')
-          info.textContent='Доставлено '+info.textContent
-        }
-        item.append(info); entries.append(item)
-      }
-    },()=>{entries.textContent='Журнал недоступен'})
-  })
+  const logs=$('#logs'),logbook=journal({F,db,auth,authors,clock}),closeLog=logbook.close
+  const backups=vault({F,db,auth,project:config.projectId,clock})
+  function session(m){F.profile(m);backups(m);logbook.profile(m)}
   let stop=()=>{}
   A.onAuthStateChanged(auth,async user=>{
-    editor.stop();daily.clear(); ui.reset(user); permissions()
+    session(null);editor.stop();daily.clear(); ui.reset(user); permissions()
     stop(); closeLog(); logs.hidden=true; dialog.close(); view.hidden=true; grid.replaceChildren(); msg('')
     mode="all";search.value="";authors.clear()
     form.hidden=!!user
@@ -183,12 +157,12 @@ async function connect(){
       }
       role=m.role
       if(!['admin','editor','viewer'].includes(role)){denied();return}
-      permissions(m)
+      session(m);permissions(m)
       authors.set(user.uid,'Вы')
       if(role==='admin')stopAuthors=F.onSnapshot(F.collection(db,'members'),snap=>{
         authors.clear()
         for(const r of snap.docs)authors.set(r.id,r.id===user.uid?'Вы':r.data().name||(r.data().owner?'Владелец':'Сотрудник'))
-        updateAuthors()
+        updateAuthors();logbook.refresh()
       })
       canLog=role==='admin'||m.logs===true
       view.hidden=role==='viewer'
@@ -261,7 +235,7 @@ async function connect(){
                 if(current.version!==p.version)throw Error('conflict')
                 const next=mark(current,user.uid,ref.id,F.serverTimestamp())
                 tx.update(row.ref,next)
-                tx.set(ref,{person:row.id,name:current.name,author:user.uid,at:F.serverTimestamp(),
+                tx.set(ref,{person:row.id,name:current.name,author:user.uid,authorName:m.name||'',at:F.serverTimestamp(),
                   from:current.present,to:next.present,cancelled:next.undo?current.eventId:null})
               })
             }catch(err){
@@ -288,7 +262,7 @@ async function connect(){
       stopPeople=()=>{detach();queue.stop()}
     },denied)
     let stopPeople=()=>{},stopAuthors=()=>{}
-    function denied(){editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
+    function denied(){session(null);editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();view.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople();stopAuthors()}
   })
 }

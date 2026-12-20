@@ -203,6 +203,7 @@ export function layout({F,db,grid,allowed}){
         const current=await tx.get(ref)
         if((current.data()?.revision||0)!==expected)throw Error('conflict')
         tx.set(ref,{json,revision:expected+1})
+        F.audit(tx,ref,'layout','Отдел')
       })
       dialog.close()
     }catch(err){
