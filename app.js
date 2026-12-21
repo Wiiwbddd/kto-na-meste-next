@@ -1,15 +1,15 @@
-import {withAudit,journal} from './ops.js?v=2.9'
-import {vault} from './backup.js?v=2.9'
-import {jobColor} from './colors.js?v=2.9'
-import {layout} from './layout.js?v=2.9'
-import {activity} from './activity.js?v=2.9'
-import {outbox,project} from './offline.js?v=2.9'
-import {cutoff,stale} from './day.js?v=2.9'
-import {accounts} from './accounts.js?v=2.9'
-import {pages} from './pages.js?v=2.9'
-import {mark} from './mark.js?v=2.9'
-import {label} from './time.js?v=2.9'
-import {canEditNote,visibleNote} from './note.js?v=2.9'
+import {withAudit,journal} from './ops.js?v=2.10'
+import {vault} from './backup.js?v=2.10'
+import {jobColor} from './colors.js?v=2.10'
+import {layout} from './layout.js?v=2.10'
+import {activity} from './activity.js?v=2.10'
+import {outbox,project} from './offline.js?v=2.10'
+import {cutoff,stale} from './day.js?v=2.10'
+import {accounts} from './accounts.js?v=2.10'
+import {pages} from './pages.js?v=2.10'
+import {mark} from './mark.js?v=2.10'
+import {label} from './time.js?v=2.10'
+import {canEditNote,visibleNote} from './note.js?v=2.10'
 function refresh(){
   for(const time of document.querySelectorAll('article time')){
     const at=time.dataset.at
@@ -50,7 +50,7 @@ async function connect(){
     let shown=0
     for(const card of grid.children){
       const match=card.lookup.includes(q)||(digits&&!/[а-яa-z]/.test(q)&&card.number.includes(digits))
-      card.hidden=!match||(mode!=='all'&&mode!==card.dataset.present)
+      card.hidden=!match||(mode!=='all'&&mode!==card.dataset.filterPresent)
       if(!card.hidden)shown++
     }
     $('#noMatch').hidden=!!shown||!grid.childElementCount
@@ -106,7 +106,7 @@ async function connect(){
   function refreshBoardAccess(){
     for(const card of grid.children){
       const editable=!locked&&canNote
-      card.querySelector('[role=switch]').disabled=locked||role==='viewer'
+      card.querySelector('[role=switch]').disabled=locked||role==='viewer'||card.markUnavailable
       const memo=card.querySelector('.memoText')
       memo.hidden=editable||!memo.textContent
       card.querySelector('.memoEdit').hidden=!editable
@@ -237,9 +237,78 @@ async function connect(){
         return
       }
       daily.start(m);editor.start()
-      let docs=[]
+      let docs=[],streamActive=true
+      const marks=new Map()
+      const markError=$('#queueError'),announcement=$('#markAnnouncement')
       const currentQueue=outbox({F,db,user,auth,paint,role,clock})
       queue=currentQueue
+      function showMark(card,p){
+        const request=marks.get(card.dataset.key),sending=currentQueue.sending(card.dataset.key)
+        const present=request?.present??p.present
+        const status=request?'Сохраняем…':sending?'Отправляем…':p.pending?'В очереди':''
+        const toggle=card.querySelector('[role=switch]'),progress=card.querySelector('.markProgress')
+        card.classList.toggle('marking',!!request||sending)
+        card.classList.toggle('pending',!!p.pending)
+        card.dataset.present=String(present)
+        card.dataset.filterPresent=String(p.present)
+        toggle.setAttribute('aria-checked',String(present))
+        if(request||sending)toggle.setAttribute('aria-disabled','true')
+        else toggle.removeAttribute('aria-disabled')
+        progress.textContent=status
+        progress.hidden=!status
+        card.querySelector('time').hidden=!!status
+        card.querySelector('.by').hidden=!!status||!p.changedBy||p.changedBy==='system'||!!p.undo
+      }
+      function settleMarks(){
+        if(!marks.size)return
+        const latest=new Map(docs.map(row=>[row.id,row]))
+        for(const [id,request] of marks){
+          const row=latest.get(id),p=row?.data()
+          if(!row||row.metadata.fromCache||row.metadata.hasPendingWrites)continue
+          if(p.eventId!==request.key&&!(request.committed&&p.version>request.version))continue
+          marks.delete(id)
+          announcement.textContent=request.name+' · Отметка сохранена.'
+        }
+      }
+      async function changeStatus(card,row,p){
+        if(!streamActive||locked||role==='viewer'||marks.has(row.id)||currentQueue.sending(row.id))return
+        const at=Date.now()
+        if(at-(card.markClickedAt??0)<300)return
+        card.markClickedAt=at
+        markError.textContent=''
+        const ref=F.doc(F.collection(db,'events'))
+        if(currentQueue.pending()||row.source){currentQueue.add(row.source||row,ref.id,at);return}
+        const request={key:ref.id,version:p.version,present:!p.present,name:p.name}
+        marks.set(row.id,request)
+        showMark(card,p)
+        announcement.textContent=p.name+' · Сохраняем отметку.'
+        try{
+          await F.runTransaction(db,async tx=>{
+            const current=(await tx.get(row.ref)).data()
+            if(!streamActive||auth.currentUser!==user)throw Error('session')
+            if(!current||current.version!==p.version)throw Error('conflict')
+            const next=mark(current,user.uid,ref.id,F.serverTimestamp())
+            tx.update(row.ref,next)
+            tx.set(ref,{person:row.id,name:current.name,author:user.uid,authorName:member.name||'',at:F.serverTimestamp(),
+              from:current.present,to:next.present,cancelled:next.undo?current.eventId:null})
+          })
+          if(marks.get(row.id)!==request)return
+          request.committed=true
+          settleMarks()
+          if(!marks.has(row.id))currentQueue.repaint()
+        }catch(err){
+          if(!streamActive||auth.currentUser!==user||marks.get(row.id)!==request)return
+          marks.delete(row.id)
+          announcement.textContent=''
+          if(['unavailable','deadline-exceeded'].includes(err.code)&&role!=='viewer'){
+            if(!currentQueue.add(row,ref.id,at))currentQueue.repaint()
+            return
+          }
+          markError.textContent=p.name+' · '+(err.message==='conflict'?'Карточку уже изменили. Проверьте текущий статус.':
+            'Отметка не сохранена. Проверьте связь, права и время устройства.')
+          currentQueue.repaint()
+        }
+      }
       function paint(items){
         const rows=docs.map(row=>{
           const p=row.data(),state=project(p,items.filter(e=>e.id===row.id))
@@ -250,7 +319,8 @@ async function connect(){
           return {id:row.id,ref:row.ref,data:()=>data,source:row}
         })
         grid.hidden=$('section').hidden=false
-        grid.replaceChildren()
+        const existing=new Map([...grid.children].map(card=>[card.dataset.key,card]))
+        const focused=document.activeElement?.closest?.('main article')
         let count=0
         ui.rows(rows)
         if(dialog.open){
@@ -267,13 +337,17 @@ async function connect(){
           }else noteBox.close()
         }
         const active=rows.filter(r=>!r.data().archived)
-        for(const row of active){
-          const p=row.data(), card=document.createElement('article')
+        for(const [index,row] of active.entries()){
+          const p=row.data()
+          let card=existing.get(row.id)
+          if(!card){
+            card=document.createElement('article')
+            card.innerHTML='<div class="personHead"><button class="details"><b></b><span class="job"></span></button><a class="call"></a><button class="when"><span class="by"></span><time></time><span class="markProgress" hidden></span></button></div><button role="switch"></button><button class="memoEdit"></button><p class="memoText"></p>'
+          }
+          existing.delete(row.id)
           if(p.present)count++
-          card.innerHTML='<div class="personHead"><button class="details"><b></b><span class="job"></span></button><a class="call"></a><button class="when"><span class="by"></span><time></time></button></div><button role="switch"></button><button class="memoEdit"></button><p class="memoText"></p>'
           card.dataset.key=row.id
-          if(p.pending){card.classList.add('pending');card.title='Ожидает отправки'}
-          card.dataset.present=String(p.present)
+          card.markUnavailable=!streamActive
           card.lookup=fold([p.name,p.fullName,p.rank,p.extra,p.phone].join(' '))
           card.number=(p.phone||'').replace(/\D/g,'')
           const job=card.querySelector('.job'),call=card.querySelector('.call'),by=card.querySelector('.by')
@@ -283,12 +357,10 @@ async function connect(){
           card.dataset.category=category
           card.dataset.tint=tint
           card.style.setProperty('--defaultTint',tint)
-          if(p.phone){
-            call.textContent=p.phone
-            if(card.number.length>=5)call.href='tel:'+(p.phone.startsWith('+')?'+':'')+card.number
-          }
+          call.textContent=p.phone||''
+          if(card.number.length>=5)call.href='tel:'+(p.phone.startsWith('+')?'+':'')+card.number
+          else call.removeAttribute('href')
           by.uid=p.changedBy
-          by.hidden=!p.changedBy||p.changedBy==='system'||!!p.undo
           card.querySelector('.when').onclick=()=>details(row)
           card.querySelector('b').textContent=p.name
           const time=card.querySelector('time'), at=p.changedAt?.toMillis()
@@ -307,44 +379,29 @@ async function connect(){
           memo.setAttribute('aria-label',(note?'Изменить':'Добавить')+' примечание · '+p.name)
           memo.onclick=()=>openNote(row)
           const toggle=card.querySelector('[role=switch]')
-          toggle.disabled=locked||role==='viewer'
           toggle.setAttribute('aria-label',p.name+' на месте')
-          toggle.setAttribute('aria-checked',String(!!p.present))
-          toggle.onclick=async()=>{
-            const ref=F.doc(F.collection(db,'events')),at=Date.now()
-            if(currentQueue.pending()||row.source){currentQueue.add(row.source||row,ref.id,at);return}
-            toggle.disabled=true
-            try{
-              await F.runTransaction(db,async tx=>{
-                const current=(await tx.get(row.ref)).data()
-                if(current.version!==p.version)throw Error('conflict')
-                const next=mark(current,user.uid,ref.id,F.serverTimestamp())
-                tx.update(row.ref,next)
-                tx.set(ref,{person:row.id,name:current.name,author:user.uid,authorName:member.name||'',at:F.serverTimestamp(),
-                  from:current.present,to:next.present,cancelled:next.undo?current.eventId:null})
-              })
-            }catch(err){
-              if(['unavailable','deadline-exceeded'].includes(err.code)){currentQueue.add(row,ref.id,at);return}
-              msg(err.message==='conflict'?'Карточку уже изменили. Проверьте текущий статус.':'Отметка не сохранена. Проверьте связь, время и статус.')
-            }
-            finally{toggle.disabled=locked||role==='viewer'}
-          }
-          grid.append(card)
+          toggle.onclick=()=>changeStatus(card,row,p)
+          showMark(card,p)
+          if(grid.children[index]!==card)grid.insertBefore(card,grid.children[index]||null)
         }
+        for(const card of existing.values())card.remove()
         $('#tools').hidden=!active.length
         updateAuthors();refreshBoardAccess();filter();editor.render()
+        if(focused?.hidden)$('#modes [aria-pressed=true]').focus()
         $('#here').textContent='На месте '+count+' из '+active.length
         $('#away').textContent='Ушли '+(active.length-count)
         $('#empty').hidden=!!active.length
       }
       const detach=F.onSnapshot(peopleQuery,{includeMetadataChanges:true},snap=>{
-        docs=snap.docs;msg('');daily.update(docs);currentQueue.snapshot(snap)
+        docs=snap.docs;settleMarks();msg('');daily.update(docs);currentQueue.snapshot(snap)
       },err=>{
         if(err.code==='permission-denied'){denied();return}
-        grid.querySelectorAll('[role=switch]').forEach(t=>t.disabled=true)
+        streamActive=false
+        if(marks.size)markError.textContent='Не удалось подтвердить отметки. После подключения проверьте текущие статусы.'
+        marks.clear();announcement.textContent='';currentQueue.repaint()
         msg(err.code==='resource-exhausted'?'Квота Firebase исчерпана. Отметки остановлены, данные могут устареть.':'Нет синхронизации. Обновите страницу для повторного подключения.')
       })
-      stopPeople=()=>{detach();currentQueue.stop();queue=member=null}
+      stopPeople=()=>{streamActive=false;marks.clear();announcement.textContent='';detach();currentQueue.stop();queue=member=null}
     },denied)
     function denied(){session(null);editor.stop();stopAuthors();daily.clear();ui.reset(auth.currentUser);permissions();role='';canLog=canNote=false;closeLog();logs.hidden=true;stopPeople();grid.replaceChildren();dialog.close();noteBox.close();view.hidden=grid.hidden=$('section').hidden=true;msg('Доступ к отделу закрыт. Обратитесь к администратору.')}
     stop=()=>{unsub();stopPeople();stopAuthors()}

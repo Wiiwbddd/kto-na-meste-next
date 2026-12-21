@@ -126,6 +126,15 @@ main.expanded{height:auto;min-height:0;grid-template: none / repeat(auto-fit,min
 .expanded article [role=switch]:before{width:26px;height:26px;border-radius:8px;background:transparent;border:1.5px solid var(--red)}
 .expanded article [role=switch]:after{display:none}
 .expanded article [aria-checked=true]:before{content:"✓";background:#168851;color:white;font-size:19px;font-weight:bold;border-color:transparent;line-height:26px}
+article:is(.marking,.pending){outline:2px dashed #d29129;outline-offset:-3px}
+article [role=switch][aria-disabled=true]{cursor:wait}
+article .markProgress{color:var(--ink);font-weight:550;overflow:hidden;text-overflow:ellipsis}
+#markAnnouncement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ article [role=switch]{transition:transform .12s ease-out}
+ article [role=switch]:not(:disabled,[aria-disabled=true]):active{transform:scale(.94)}
+ .expanded article [role=switch]::before{transition:background-color .2s,border-color .2s}
+}
 @media(max-width:1150px){main:not(.expanded){grid-template:none;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));grid-auto-rows:minmax(66px,auto)}}
 @media(max-width:700px){#tools{padding-inline:14px;gap:8px}#tools button{font-size:12px;padding-inline:8px}#findStaff{width:100%}main.expanded{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}.expanded article{min-height:110px;padding:10px 8px 8px 12px}article :is(.memoEdit,.memoText){padding:7px 10px;font-size:12px}article .memoEdit{min-height:32px}.expanded article .call:not(:empty){padding:5px 0;font-size:14px}.expanded article b{font-size:16px}.expanded article .job{font-size:13px}}
 /* Shared layout and editor */

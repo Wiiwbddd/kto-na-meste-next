@@ -1,4 +1,4 @@
-import {visibleNote} from './note.js?v=2.9'
+import {visibleNote} from './note.js?v=2.10'
 const $=id=>document.getElementById(id)
 const encoder=new TextEncoder()
 const fields={people:['name','rank','fullName','phone','extra','note','archived','position'],

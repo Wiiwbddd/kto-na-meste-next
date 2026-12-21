@@ -1,4 +1,4 @@
-import {palette} from './colors.js?v=2.9'
+import {palette} from './colors.js?v=2.10'
 const clamp=(v,min,max,d)=>Number.isInteger(v)?Math.min(max,Math.max(min,v)):d
 const compare=(a,b)=>a.y-b.y||a.x-b.x
 const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y
