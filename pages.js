@@ -1,4 +1,4 @@
-import {canEditNote,visibleNote} from './note.js?v=2.10'
+import {canEditNote,visibleNote} from './note.js?v=2.11'
 const $=s=>document.querySelector(s)
 const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
 const groups={people:'Отдел',north:'Северяне',drivers:'Водители'}

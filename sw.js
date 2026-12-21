@@ -1,8 +1,8 @@
-const cacheName='kto-next-2.10'
-const files=['./ops.js?v=2.10','./backup.js?v=2.10','./index.html','./firebase.json','./icon.svg','./manifest.webmanifest','./pages.css?v=2.10',
-  './app.js?v=2.10','./activity.js?v=2.10','./offline.js?v=2.10','./day.js?v=2.10',
-  './colors.js?v=2.10','./layout.js?v=2.10','./accounts.js?v=2.10',
-  './pages.js?v=2.10','./mark.js?v=2.10','./time.js?v=2.10','./note.js?v=2.10',
+const cacheName='kto-next-2.11'
+const files=['./ops.js?v=2.11','./backup.js?v=2.11','./index.html','./firebase.json','./icon.svg','./manifest.webmanifest','./pages.css?v=2.11',
+  './app.js?v=2.11','./activity.js?v=2.11','./offline.js?v=2.11','./day.js?v=2.11',
+  './colors.js?v=2.11','./layout.js?v=2.11','./accounts.js?v=2.11',
+  './pages.js?v=2.11','./mark.js?v=2.11','./time.js?v=2.11','./note.js?v=2.11',
   ...['app','auth','firestore'].map(n=>'https://www.gstatic.com/firebasejs/10.12.2/firebase-'+n+'.js')]
 const urls=new Set(files.map(x=>new URL(x,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil((async()=>{

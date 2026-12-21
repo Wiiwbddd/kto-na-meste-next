@@ -74,7 +74,7 @@ nav{gap:5px}header{gap:1.8vw}
 .operations input[type=file]{padding:10px}
 .operations button.primary{background:#0866d6;color:white}
 #entries small{display:block;color:var(--muted);margin-top:5px}
-</style><link rel="stylesheet" href="pages.css?v=2.10">
+</style><link rel="stylesheet" href="pages.css?v=2.11">
 <body><header><strong><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2q0-5 7-5l3 .3M14 17l3 3 6-7"/></svg>Кто на месте</strong>
 <nav aria-label="Разделы" hidden><a href="#dept">Отдел</a><a href="#info">Информация</a><a id="logs" hidden href="#logs">Логи</a><a id="admin" hidden href="#admin">Админ</a></nav>
 <aside><div class="group" role="group" aria-label="Оформление">
@@ -88,7 +88,7 @@ nav{gap:5px}header{gap:1.8vw}
 <input type="email" placeholder="Электронная почта" autocomplete="username" required>
 <input type="password" placeholder="Пароль" autocomplete="current-password" required>
 <button>Войти</button><button type="button" class="link" id="register">Регистрация по приглашению</button><button type="button" class="link" id="reset">Забыли пароль?</button>
-<a class="apkDownload" href="./KtoNaMeste-2.10.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.10</small></span></a></form>
+<a class="apkDownload" href="./KtoNaMeste-2.11.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>Отметки и уведомления · APK 2.11</small></span></a></form>
 <p id="msg" role="status">Подключение…</p>
 <div hidden class="page" id="history" aria-labelledby="historyTitle"><div class="top"><h2 id="historyTitle">Логи</h2></div>
 <div class="operations">
@@ -177,7 +177,7 @@ nav{gap:5px}header{gap:1.8vw}
 <dialog id="settingsBox" aria-labelledby="prefTitle">
 <div class="top"><h2 id="prefTitle">Уведомления</h2><button class="link" id="settingsClose">Закрыть</button></div>
 <div class="delivery"><div><h3>На этом устройстве</h3><p id="alertState" role="status"></p></div><button class="primary" id="device">Включить на устройстве</button></div>
-<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.10.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.10 · Android 8+</small></span></a><p>Справочник и логи находятся на нижней панели. В меню «⋯» доступны оформление и управление отделом по правам аккаунта. После установки войдите и включите фоновые уведомления во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
+<div class="apkRow"><a class="apkDownload" href="./KtoNaMeste-2.11.apk" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Скачать для Android<small>APK 2.11 · Android 8+</small></span></a><p>Справочник и логи находятся на нижней панели. В меню «⋯» доступны оформление и управление отделом по правам аккаунта. После установки войдите и включите фоновые уведомления во вкладке «Уведомления». В браузере нужна открытая вкладка.</p></div>
 <div class="prefActions"><h3>Сотрудники <span id="prefCount"></span></h3><button id="allOn">Включить всех</button><button id="allOff">Снять все</button></div>
 <input type="search" id="prefSearch" placeholder="Поиск по имени" aria-label="Поиск сотрудников для уведомлений">
 <p id="prefStatus" role="status"></p>
@@ -202,5 +202,5 @@ nav{gap:5px}header{gap:1.8vw}
 </div>
 <div id="swatches" hidden role="group" aria-label="Цвет карточки"></div><div class="layoutHint">Перетащите карточку на другую для обмена или в пустую ячейку. Можно выбрать карточку и указать ряд и столбец. Размеры заданы в ячейках.</div>
 <div id="layoutMessage" role="status"></div><div class="boardScroll"><div id="board"></div></div></dialog>
-<script type="module" src="app.js?v=2.10"></script>
+<script type="module" src="app.js?v=2.11"></script>
 </body></html>

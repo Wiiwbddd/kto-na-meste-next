@@ -1,4 +1,4 @@
-import {cutoff,stale} from './day.js?v=2.10'
+import {cutoff,stale} from './day.js?v=2.11'
 
 export function project(p,queue,now=Date.now()){
   const reset=stale(p,now)

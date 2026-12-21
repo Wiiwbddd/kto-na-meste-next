@@ -1,4 +1,4 @@
-import {cutoff,stale,notify,reset} from './day.js?v=2.10'
+import {cutoff,stale,notify,reset} from './day.js?v=2.11'
 const $=s=>document.querySelector(s)
 const text=(tag,str)=>Object.assign(document.createElement(tag),{textContent:str})
 const clock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',timeStyle:'medium'})
